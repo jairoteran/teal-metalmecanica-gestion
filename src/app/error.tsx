@@ -1,0 +1,2 @@
+"use client";
+export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) { return <main className="grid min-h-screen place-items-center p-6"><div className="card max-w-md p-8 text-center"><h1 className="text-2xl font-extrabold">Algo no salió bien</h1><p className="my-3 text-[#5b6877]">No se perdió ningún movimiento. Vuelve a intentar.</p><button className="btn-primary" onClick={reset}>Reintentar</button></div></main>; }

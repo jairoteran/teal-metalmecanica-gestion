@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function ForbiddenPage(){return <main className="grid min-h-screen place-items-center p-6"><div className="card max-w-md p-8 text-center"><p className="text-5xl">🔒</p><h1 className="mt-4 text-2xl font-extrabold">Acceso restringido</h1><p className="my-3 text-sm text-[#5c6877]">Tu rol no permite abrir esta sección. El intento no modificó ningún dato.</p><Link className="btn-primary" href="/panel">Volver al inicio</Link></div></main>}

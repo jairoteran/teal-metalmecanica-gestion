@@ -1,0 +1,2 @@
+import { cn } from "@/lib/utils";
+export function StatusBadge({children,tone="green"}:{children:React.ReactNode;tone?:"green"|"amber"|"gray"|"red"}){return <span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-extrabold",tone==="green"&&"bg-[#dae4ed] text-[#345d7d]",tone==="amber"&&"bg-[#dae0e7] text-[#4c5b70]",tone==="gray"&&"bg-[#edf1f6] text-[#56657a]",tone==="red"&&"bg-[#d8dee6] text-[#3f4c60]")}>{children}</span>}

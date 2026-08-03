@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" role="img" aria-labelledby="title description">
+  <title id="title">Comprobante de demostración</title>
+  <desc id="description">Ejemplo visual de un comprobante asociado a un trabajo.</desc>
+  <rect width="900" height="600" fill="#cbd2db"/>
+  <rect x="170" y="55" width="560" height="490" rx="22" fill="#eef0f3" stroke="#748092" stroke-width="3"/>
+  <text x="450" y="125" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#111318">COMPROBANTE</text>
+  <text x="450" y="166" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" fill="#566170">Archivo de demostración</text>
+  <path d="M225 215h450M225 270h450M225 325h450M225 380h250" stroke="#aeb7c3" stroke-width="12" stroke-linecap="round"/>
+  <rect x="510" y="410" width="165" height="72" rx="12" fill="#111318"/>
+  <text x="592" y="455" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#f4f5f6">$ 100,00</text>
+</svg>

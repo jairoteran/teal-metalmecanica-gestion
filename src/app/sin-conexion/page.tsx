@@ -1,0 +1,2 @@
+import { WifiOff } from "lucide-react";
+export default function OfflinePage() { return <main className="grid min-h-screen place-items-center p-6"><div className="card max-w-md p-8 text-center"><WifiOff className="mx-auto mb-4" size={40}/><h1 className="text-2xl font-extrabold">Sin conexión</h1><p className="mt-2 text-[#5b6877]">Los datos financieros no se guardan en caché. Recupera tu conexión para continuar.</p></div></main>; }

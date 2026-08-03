@@ -1,0 +1,2 @@
+import type { MetadataRoute } from "next";
+export default function manifest():MetadataRoute.Manifest{return{name:"TEAL Metalmecanica",short_name:"TEAL",description:"Administración de trabajos, movimientos y comprobantes para metalmecánica",start_url:"/panel",display:"standalone",background_color:"#cbd2db",theme_color:"#111318",lang:"es-EC",icons:[{src:"/brand/teal-app-icon-192.png",sizes:"192x192",type:"image/png",purpose:"any"},{src:"/brand/teal-app-icon-512.png",sizes:"512x512",type:"image/png",purpose:"any"}]}}
