@@ -1,0 +1,13 @@
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import type { MovementRow, WorkspaceJob } from "@/lib/data";
+import { formatDateOnly, formatMoney } from "@/lib/utils";
+
+function MovementList({title,type,movements}:{title:string;type:"income"|"expense";movements:MovementRow[]}){
+  const total=movements.reduce((sum,item)=>sum+item.amountCents,0);
+  return <section><div className="mb-3 flex items-end justify-between gap-3"><div><h3 className="text-lg font-extrabold">{title}</h3><p className="text-xs text-[var(--muted)]">{movements.length} registro{movements.length===1?"":"s"}</p></div><b className="text-xl">{formatMoney(total)}</b></div><div className="space-y-2">{movements.map(item=><article className="rounded-xl border border-[var(--line)] bg-[var(--surface-muted)] p-3" key={`${item.type}-${item.id}`}><div className="flex items-start gap-3">{type==="income"?<ArrowDownLeft className="shrink-0 text-[var(--brand)]"/>:<ArrowUpRight className="shrink-0 text-[var(--accent)]"/>}<span className="min-w-0 flex-1"><b className="block">{item.description}</b><small className="text-[var(--muted)]">{item.movementLabel} · {formatDateOnly(item.date)} · {item.paymentMethod}</small></span><b>{type==="income"?"+":"−"}{formatMoney(item.amountCents)}</b></div></article>)}{movements.length===0&&<div className="rounded-xl border border-dashed border-[var(--line)] p-6 text-center text-sm text-[var(--muted)]">No hay {type==="income"?"ingresos":"gastos"} registrados.</div>}</div></section>;
+}
+
+export function JobReportDetail({job,movements}:{job:WorkspaceJob;movements:MovementRow[]}){
+  const incomes=movements.filter(item=>item.type==="income"),expenses=movements.filter(item=>item.type==="expense"),difference=job.receivedCents-job.spentCents;
+  return <><section className="mb-5 grid gap-3 sm:grid-cols-3"><div className="rounded-2xl bg-[var(--brand-soft)] p-4"><small className="label block">Total recibido</small><b className="mt-1 block text-2xl">{formatMoney(job.receivedCents)}</b></div><div className="rounded-2xl bg-[var(--surface-muted)] p-4"><small className="label block">Total gastado</small><b className="mt-1 block text-2xl">{formatMoney(job.spentCents)}</b></div><div className="rounded-2xl border-2 border-[var(--brand)] p-4"><small className="label block">Queda de lo recibido</small><b className="mt-1 block text-2xl">{formatMoney(difference)}</b></div></section><div className="grid gap-6 lg:grid-cols-2"><MovementList title="Ingresos y anticipos" type="income" movements={incomes}/><MovementList title="Gastos del trabajo" type="expense" movements={expenses}/></div></>;
+}

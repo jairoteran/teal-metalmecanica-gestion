@@ -31,7 +31,7 @@ export function ReceiptManager({transactionId,transactionType,jobName,clientName
       <input ref={picker} className="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" aria-label="Seleccionar comprobantes" onChange={event=>upload(event.target.files)}/>
     </div>
     {receipts.length>0&&<div className="mt-2 flex flex-wrap gap-2">{receipts.map(receipt=><button type="button" onClick={()=>preview(receipt)} disabled={busy} key={receipt.id} className="file-chip" aria-label={`Ver ${receipt.fileName}`}>{receipt.mimeType==="application/pdf"?<FileText size={14}/>:<Camera size={14}/>}<span className="max-w-36 truncate">{receipt.fileName}</span>{receipt.createdAt&&<small>{formatDateOnly(receipt.createdAt)}</small>}<Eye size={13}/></button>)}</div>}
-    {error&&<p role="alert" className="mt-2 text-xs font-bold text-[#3f4c60]">{error}</p>}
+    {error&&<p role="alert" className="mt-2 text-xs font-bold text-[var(--ink)]">{error}</p>}
     {viewer&&<OverlayPanel title={viewer.receipt.fileName} description={`${jobName} · ${clientName}`} onClose={()=>setViewer(null)}>
       {viewer.receipt.mimeType==="application/pdf"?<iframe src={viewer.url} title={viewer.receipt.fileName} className="h-[70vh] w-full rounded-xl border border-[var(--line)] bg-[var(--surface-muted)]"/>:
       // eslint-disable-next-line @next/next/no-img-element

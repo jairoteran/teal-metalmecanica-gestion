@@ -7,5 +7,5 @@ export const dynamic="force-dynamic";
 
 export default async function ClientsPage(){
   const[user,{clients}]=await Promise.all([requireUser(),loadJobsWorkspace()]);
-  return <PageFrame title="Clientes" description="Crea, consulta y modifica clientes sin perder el historial de sus trabajos."><ClientsManager clients={clients} canManage={user.role==="admin"}/></PageFrame>;
+  return <PageFrame title="Clientes" description="Guarda sus datos de facturación y consulta cuánto falta cobrar de sus trabajos."><ClientsManager clients={clients} canManage={user.role==="admin"}/></PageFrame>;
 }

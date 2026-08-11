@@ -1,5 +1,13 @@
 import { test, expect } from "@playwright/test";
 
+test("analiza automáticamente el control financiero y muestra recomendaciones",async({page})=>{
+  await page.route("**/api/insights",route=>route.fulfill({json:{summary:"Los anticipos cubren los gastos actuales.",source:"ai",insights:[{level:"attention",title:"Falta un comprobante",detail:"Sube la foto del gasto de materiales."}]}}));
+  await page.goto("/panel");
+  await expect(page.getByText("Los anticipos cubren los gastos actuales.")).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Falta un comprobante"})).toBeVisible();
+  await expect(page.getByRole("button",{name:/Analizar/})).toHaveCount(0);
+});
+
 test("crea un trabajo desde el panel superpuesto",async({page})=>{
   await page.goto("/trabajos");
   await page.getByRole("button",{name:"Nuevo trabajo"}).click();
@@ -9,16 +17,16 @@ test("crea un trabajo desde el panel superpuesto",async({page})=>{
   const viewport=page.viewportSize();
   expect(dialogBox&&viewport&&Math.abs(dialogBox.x+dialogBox.width/2-viewport.width/2)).toBeLessThan(3);
   await dialog.getByLabel("Cliente").selectOption({index:1});
-  await dialog.getByLabel("Nombre corto").fill("Baranda de demostración");
+  await dialog.getByLabel("Nombre corto").fill("Baranda principal");
   await dialog.getByLabel("Valor acordado (USD)").fill("450,00");
   await dialog.getByLabel("Entrega estimada y fecha del saldo").fill("2026-08-20");
   await dialog.getByRole("button",{name:"Guardar trabajo"}).click();
   await expect(dialog).toBeHidden();
 });
 
-test("el operativo ve movimientos y la denegación administrativa",async({page})=>{
-  await page.goto("/movimientos");
-  await expect(page.getByRole("heading",{name:"Movimientos"})).toBeVisible();
+test("el operativo ve trabajos y la denegación administrativa",async({page})=>{
+  await page.goto("/trabajos");
+  await expect(page.getByRole("heading",{name:"Trabajos por cliente"})).toBeVisible();
   await page.goto("/sin-permiso");
   await expect(page.getByRole("heading",{name:"Acceso restringido"})).toBeVisible();
 });
@@ -31,6 +39,19 @@ test("organiza trabajos por cliente",async({page})=>{
   await expect(page.getByText("Cubierta de patio")).toBeVisible();
 });
 
+test("abre el trabajo en una ventana y registra un gasto allí",async({page})=>{
+  await page.goto("/trabajos");
+  await page.getByRole("link",{name:/Cubierta de patio/}).click();
+  const jobDialog=page.getByRole("dialog",{name:"Cubierta de patio"});
+  await expect(jobDialog.getByRole("heading",{name:"Así va el pago"})).toBeVisible();
+  await jobDialog.getByRole("button",{name:"Registrar dinero recibido o gasto"}).click();
+  const movementDialog=page.getByRole("dialog",{name:"Registrar dinero real del trabajo"});
+  await movementDialog.getByLabel("Valor (USD)").fill("25,00");
+  await movementDialog.getByLabel("Descripción").fill("Compra de electrodos");
+  await movementDialog.getByRole("button",{name:"Registrar movimiento"}).click();
+  await expect(movementDialog).toBeHidden();
+});
+
 test("crea, modifica y elimina clientes desde ventanas superpuestas",async({page})=>{
   await page.goto("/clientes");
   await page.getByRole("button",{name:"Nuevo cliente"}).click();
@@ -38,14 +59,14 @@ test("crea, modifica y elimina clientes desde ventanas superpuestas",async({page
   const clientDialogBox=await createDialog.locator("[data-overlay-panel]").boundingBox();
   const clientViewport=page.viewportSize();
   expect(clientDialogBox&&clientViewport&&Math.abs(clientDialogBox.x+clientDialogBox.width/2-clientViewport.width/2)).toBeLessThan(3);
-  await createDialog.getByLabel("Nombre completo").fill("Cliente de prueba");
+  await createDialog.getByLabel("Nombre o razón social").fill("Cliente de prueba");
   await createDialog.getByLabel("Teléfono").fill("0991234567");
   const createButton=createDialog.getByRole("button",{name:"Crear cliente"});
   await expect.poll(()=>createButton.evaluate(element=>{const box=element.getBoundingClientRect();return document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===element})).toBe(true);
   await createButton.dispatchEvent("click");
   await expect(createDialog).toBeHidden();
   await page.getByRole("button",{name:"Modificar Carlos Mena"}).click();
-  await expect(page.getByRole("dialog",{name:"Modificar cliente"}).getByLabel("Nombre completo")).toHaveValue("Carlos Mena");
+  await expect(page.getByRole("dialog",{name:"Modificar cliente"}).getByLabel("Nombre o razón social")).toHaveValue("Carlos Mena");
   await page.getByRole("dialog",{name:"Modificar cliente"}).getByRole("button",{name:"Cerrar",exact:true}).dispatchEvent("click");
   await page.getByRole("button",{name:"Eliminar Carlos Mena"}).click();
   await expect(page.getByRole("dialog",{name:"Eliminar cliente"})).toContainText("historial");
@@ -54,8 +75,9 @@ test("crea, modifica y elimina clientes desde ventanas superpuestas",async({page
 
 test("añade un material al costo estimado",async({page})=>{
   await page.goto("/trabajos/00000001-0000-4000-8000-000000000000");
-  await page.getByRole("button",{name:"Agregar material o costo"}).click();
-  const dialog=page.getByRole("dialog",{name:"Agregar material o costo"});
+  await expect(page.getByRole("heading",{name:"Así va el pago"})).toBeVisible();
+  await page.getByRole("button",{name:"Planear material o costo"}).click();
+  const dialog=page.getByRole("dialog",{name:"Planear material o costo"});
   await dialog.getByLabel("Material o servicio").fill("Tubo galvanizado");
   await dialog.getByLabel("Costo por unidad (USD)").fill("25,50");
   await dialog.getByRole("button",{name:"Guardar costo"}).click();
@@ -63,33 +85,20 @@ test("añade un material al costo estimado",async({page})=>{
 });
 
 test("muestra el comprobante dentro de la página",async({page})=>{
-  await page.goto("/movimientos");
-  await page.getByRole("button",{name:"Ver comprobante-demostracion.jpg"}).click();
-  const dialog=page.getByRole("dialog",{name:"comprobante-demostracion.jpg"});
+  await page.goto("/trabajos/00000001-0000-4000-8000-000000000000");
+  await page.getByRole("button",{name:"Ver comprobante-prueba.jpg"}).click();
+  const dialog=page.getByRole("dialog",{name:"comprobante-prueba.jpg"});
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByAltText("Comprobante comprobante-demostracion.jpg")).toBeVisible();
+  await expect(dialog.getByAltText("Comprobante comprobante-prueba.jpg")).toBeVisible();
 });
 
 test("permite seleccionar una foto para un comprobante",async({page})=>{
   await page.route("**/api/attachments",route=>route.fulfill({json:{ok:true,attachment:{id:"90000001-0000-4000-8000-000000000000",file_name:"transferencia.jpg",mime_type:"image/jpeg"}}}));
-  await page.goto("/movimientos");
+  await page.goto("/trabajos/00000001-0000-4000-8000-000000000000");
   const request=page.waitForRequest(req=>req.url().includes("/api/attachments")&&req.method()==="POST");
   await page.getByLabel("Seleccionar comprobantes").first().setInputFiles({name:"transferencia.jpg",mimeType:"image/jpeg",buffer:Buffer.from("foto-demo")});
   await expect(await request).toBeTruthy();
   await expect(page.getByText("No se pudo subir.")).toHaveCount(0);
-});
-
-test("una nota simulada produce dos borradores y requiere confirmación",async({page})=>{
-  await page.route("**/api/voice/interpret",route=>route.fulfill({json:{transcript:"Me dieron quinientos y gasté ciento ochenta en tubos",selectedJobId:"11111111-1111-4111-8111-111111111111",detectedJobText:"cubierta",confidence:.94,requiresClarification:false,clarificationQuestions:[],movements:[{type:"income",category:null,description:"Anticipo",amountCents:50000,quantity:null,unit:null,paymentMethod:"cash",transactionDate:null,confidence:.95},{type:"expense",category:"Materiales",description:"Tubos",amountCents:18000,quantity:null,unit:null,paymentMethod:"cash",transactionDate:null,confidence:.92}]}}));
-  await page.route("**/api/voice/confirm",route=>route.fulfill({json:{ok:true,created:2}}));
-  await page.goto("/panel");
-  await page.getByRole("button",{name:/Registrar por voz|Voz/}).click();
-  const dialog=page.getByRole("dialog",{name:"Registrar por voz"});
-  await dialog.getByLabel("Seleccionar archivo de audio").setInputFiles({name:"nota.webm",mimeType:"audio/webm",buffer:Buffer.from("audio-demo")});
-  await dialog.getByRole("button",{name:"Enviar"}).click();
-  await expect(dialog.getByText("Movimientos detectados (2)")).toBeVisible();
-  await dialog.getByRole("button",{name:"Confirmar"}).click();
-  await expect(dialog.getByRole("heading",{name:"Movimientos confirmados"})).toBeVisible();
 });
 
 test("crea y muestra una proforma con la plantilla de TEAL",async({page})=>{
@@ -109,6 +118,23 @@ test("crea y muestra una proforma con la plantilla de TEAL",async({page})=>{
   await expect(preview.getByRole("heading",{name:"TE&AL METALMECANICA"})).toBeVisible();
   await expect(preview.getByText("RUC: 1802271112001")).toBeVisible();
   await expect(preview.getByText("50% AL CONFIRMAR EL TRABAJO")).toBeVisible();
+});
+
+test("permite eliminar una proforma con confirmación",async({page})=>{
+  await page.goto("/proformas");
+  await page.getByRole("button",{name:/Eliminar PRO-/}).first().click();
+  const dialog=page.getByRole("dialog",{name:"Eliminar proforma"});
+  await expect(dialog).toContainText("no se podrá recuperar");
+  await dialog.getByRole("button",{name:"Eliminar definitivamente"}).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("abre el desglose de ingresos y gastos desde reportes",async({page})=>{
+  await page.goto("/reportes");
+  await page.getByRole("link",{name:"Ver desglose"}).first().click();
+  const dialog=page.getByRole("dialog",{name:/Reporte ·/});
+  await expect(dialog.getByRole("heading",{name:"Ingresos y anticipos"})).toBeVisible();
+  await expect(dialog.getByRole("heading",{name:"Gastos del trabajo"})).toBeVisible();
 });
 
 test("lee una factura y prepara una cuenta por pagar",async({page})=>{
@@ -142,5 +168,18 @@ test("al saldar una cuenta solicita fecha y forma de pago",async({page})=>{
   const dialog=page.getByRole("dialog",{name:"Registrar pago"});
   await expect(dialog.getByText(/Se registrará un ingreso/)).toBeVisible();
   await dialog.getByRole("button",{name:"Confirmar pago"}).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("mantiene las cuentas de la casa separadas del taller",async({page})=>{
+  await page.goto("/casa");
+  await expect(page.getByRole("heading",{name:"Cuentas de la casa"})).toBeVisible();
+  await expect(page.getByText("Nada de lo registrado aquí aparecerá en trabajos")).toBeVisible();
+  await page.getByRole("button",{name:"Registrar en la casa"}).click();
+  const dialog=page.getByRole("dialog",{name:"Nuevo movimiento de la casa"});
+  await dialog.getByLabel("¿En qué fue?").selectOption("Gastos del carro");
+  await dialog.getByLabel("Descripción").fill("Gasolina del carro");
+  await dialog.getByLabel("Valor (USD)").fill("32,50");
+  await dialog.getByRole("button",{name:"Guardar pago de la casa"}).click();
   await expect(dialog).toBeHidden();
 });

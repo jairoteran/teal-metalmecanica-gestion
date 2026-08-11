@@ -1,0 +1,64 @@
+-- Elimina exclusivamente los registros ficticios creados por el antiguo seed DEMO.
+delete from public.attachments where id = '90000001-0000-4000-8000-000000000000';
+delete from public.quote_items where id = '71000001-0000-4000-8000-000000000000';
+delete from public.quotes where id = '70000001-0000-4000-8000-000000000000';
+delete from public.payable_accounts where id = '72000001-0000-4000-8000-000000000000';
+delete from public.receivable_schedules where id = '73000001-0000-4000-8000-000000000000';
+delete from public.job_budget_items where id in (
+  '20000001-0000-4000-8000-000000000000',
+  '20000002-0000-4000-8000-000000000000'
+);
+
+alter table public.income_transactions disable trigger protect_income;
+alter table public.expense_transactions disable trigger protect_expense;
+delete from public.income_transactions where id in (
+  '30000001-0000-4000-8000-000000000000',
+  '30000002-0000-4000-8000-000000000000'
+);
+delete from public.expense_transactions where id in (
+  '40000001-0000-4000-8000-000000000000',
+  '40000002-0000-4000-8000-000000000000',
+  '40000003-0000-4000-8000-000000000000'
+);
+alter table public.income_transactions enable trigger protect_income;
+alter table public.expense_transactions enable trigger protect_expense;
+
+delete from public.jobs where id in (
+  '00000001-0000-4000-8000-000000000000',
+  '00000002-0000-4000-8000-000000000000',
+  '00000003-0000-4000-8000-000000000000',
+  '00000004-0000-4000-8000-000000000000'
+);
+delete from public.clients where id in (
+  '10000001-0000-4000-8000-000000000000',
+  '10000002-0000-4000-8000-000000000000',
+  '10000003-0000-4000-8000-000000000000'
+);
+
+delete from public.audit_logs where entity_id in (
+  '90000001-0000-4000-8000-000000000000',
+  '71000001-0000-4000-8000-000000000000',
+  '70000001-0000-4000-8000-000000000000',
+  '72000001-0000-4000-8000-000000000000',
+  '73000001-0000-4000-8000-000000000000',
+  '20000001-0000-4000-8000-000000000000',
+  '20000002-0000-4000-8000-000000000000',
+  '30000001-0000-4000-8000-000000000000',
+  '30000002-0000-4000-8000-000000000000',
+  '40000001-0000-4000-8000-000000000000',
+  '40000002-0000-4000-8000-000000000000',
+  '40000003-0000-4000-8000-000000000000',
+  '00000001-0000-4000-8000-000000000000',
+  '00000002-0000-4000-8000-000000000000',
+  '00000003-0000-4000-8000-000000000000',
+  '00000004-0000-4000-8000-000000000000',
+  '10000001-0000-4000-8000-000000000000',
+  '10000002-0000-4000-8000-000000000000',
+  '10000003-0000-4000-8000-000000000000'
+);
+
+update public.profiles as profile
+set full_name = 'Margarita'
+from auth.users as account
+where profile.id = account.id
+  and account.email = 'admin.demo@tallerclaro.local';

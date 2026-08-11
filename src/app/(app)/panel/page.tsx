@@ -1,21 +1,70 @@
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, BriefcaseBusiness, ChevronRight, CircleAlert, Clock3, FileWarning } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, CircleDollarSign, HandCoins, WalletCards } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
+import { FinancialInsights } from "@/components/financial-insights";
 import { StatusBadge } from "@/components/status-badge";
-import { demoJobs, demoMovements } from "@/lib/demo-data";
-import { formatMoney } from "@/lib/utils";
+import { loadJobsWorkspace, loadMovements } from "@/lib/data";
+import { formatDateOnly, formatMoney } from "@/lib/utils";
 
-const metrics = [
-  ["Recibido este mes", 275000, ArrowDownRight, "+18% vs. julio", "green"], ["Gastado este mes", 124600, ArrowUpRight, "45% de lo recibido", "amber"],
-  ["Pendiente por cobrar", 365000, Clock3, "3 trabajos con saldo", "gray"], ["Trabajos activos", 3, BriefcaseBusiness, "1 entrega próxima", "gray"],
-] as const;
-export default function DashboardPage() {
-  return <PageFrame title="Buenos días, Rosa" description="Este es el estado del taller al día de hoy.">
-    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{metrics.map(([label,value,Icon,note,tone]) => <article className="card p-5" key={label}><div className="mb-4 flex items-center justify-between"><span className="label">{label}</span><span className={`grid size-9 place-items-center rounded-xl ${tone === "green" ? "bg-[#d9e2eb] text-[#385976]" : tone === "amber" ? "bg-[#d9dfe6] text-[#4d5b6d]" : "bg-[#dfe3e8]"}`}><Icon size={18}/></span></div><strong className="text-2xl font-extrabold">{label === "Trabajos activos" ? value : formatMoney(value)}</strong><p className="mt-2 text-xs text-[#5c6877]">{note}</p></article>)}</section>
-    <section className="mt-5 grid gap-5 xl:grid-cols-[1.3fr_.7fr]">
-      <article className="card overflow-hidden"><div className="flex items-center justify-between p-5"><div><h2 className="font-extrabold">Trabajos en marcha</h2><p className="text-xs text-[#5c6877]">Costos estimados y saldos</p></div><Link href="/trabajos" className="text-sm font-bold text-[#385976]">Ver todos</Link></div><div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="border-y border-[#d9dee4] bg-[#e7eaee] text-xs text-[#5c6877]"><tr><th className="p-3 pl-5">Trabajo</th><th className="p-3">Estado</th><th className="p-3">Costo usado</th><th className="p-3">Por cobrar</th><th></th></tr></thead><tbody>{demoJobs.slice(0,3).map(job => {const used=Math.round(job.spent/job.budget*100); return <tr className="border-b border-[#e0e4e9]" key={job.id}><td className="p-4 pl-5"><b>{job.name}</b><small className="block text-[#657181]">{job.code} · {job.client}</small></td><td className="p-3"><StatusBadge tone={job.status === "Aprobado" ? "amber":"green"}>{job.status}</StatusBadge></td><td className="p-3"><span className={used>80?"font-bold text-[#445064]":"font-bold"}>{used}%</span><div className="mt-1 h-1.5 w-24 rounded bg-[#dbe0e6]"><div className={`h-full rounded ${used>80?"bg-[#718096]":"bg-[#56738f]"}`} style={{width:`${Math.min(used,100)}%`}}/></div></td><td className="p-3 font-bold">{formatMoney(job.agreed-job.received)}</td><td><ChevronRight size={17}/></td></tr>})}</tbody></table></div></article>
-      <article className="card p-5"><div className="flex items-center justify-between"><div><h2 className="font-extrabold">Requiere atención</h2><p className="text-xs text-[#5c6877]">Pendientes prioritarios</p></div><CircleAlert className="text-[#5b697e]" size={20}/></div><div className="mt-4 space-y-3"><Link href="/movimientos" className="flex gap-3 rounded-xl bg-[#e4e7eb] p-4"><FileWarning className="shrink-0 text-[#536176]" size={21}/><span><b className="block text-sm">1 movimiento sin confirmar</b><small className="text-[#5d6673]">Electrodos · {formatMoney(3000)}</small></span></Link><Link href="/trabajos" className="flex gap-3 rounded-xl bg-[#dce1e7] p-4"><CircleAlert className="shrink-0 text-[#4b586a]" size={21}/><span><b className="block text-sm">Costo estimado usado al 82%</b><small className="text-[#596474]">Cubierta de patio</small></span></Link><Link href="/movimientos" className="flex gap-3 rounded-xl bg-[#e1e5ea] p-4"><FileWarning className="shrink-0 text-[#536170]" size={21}/><span><b className="block text-sm">1 gasto sin comprobante</b><small className="text-[#5c6877]">Transporte · {formatMoney(2000)}</small></span></Link></div></article>
+export const dynamic="force-dynamic";
+
+export default async function DashboardPage(){
+  const[{jobs},movements]=await Promise.all([loadJobsWorkspace(),loadMovements()]);
+  const activeJobs=jobs.filter(job=>job.status==="En curso");
+  const received=jobs.reduce((sum,job)=>sum+job.receivedCents,0);
+  const spent=jobs.reduce((sum,job)=>sum+job.spentCents,0);
+  const available=received-spent;
+  const pending=jobs.reduce((sum,job)=>sum+Math.max(job.agreedCents-job.receivedCents,0),0);
+  const moneyMax=Math.max(received,spent,Math.max(available,0),1);
+  const moneyBars=[
+    {label:"Dinero recibido",value:received,note:"Anticipos y pagos",color:"#9BA8AB",Icon:ArrowDownLeft},
+    {label:"Dinero gastado",value:spent,note:"Materiales, mano de obra y otros",color:"#4A5C6A",Icon:ArrowUpRight},
+    {label:"Dinero disponible",value:available,note:"Lo recibido menos lo gastado",color:"#CCD0CF",Icon:WalletCards},
+  ];
+  const expenseGroups=new Map<string,number>();
+  for(const movement of movements)if(movement.type==="expense"&&movement.status==="confirmed")expenseGroups.set(movement.movementLabel,(expenseGroups.get(movement.movementLabel)??0)+movement.amountCents);
+  const expenses=[...expenseGroups.entries()].sort((a,b)=>b[1]-a[1]);
+  const largestExpense=Math.max(...expenses.map(([,value])=>value),1);
+  const recent=movements.slice(0,6);
+
+  return <PageFrame title="Bienvenida, Margarita" description="Mira rápidamente cuánto dinero entró, cuánto salió y cómo va cada trabajo.">
+    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <SummaryCard label="Dinero recibido" value={formatMoney(received)} note="Anticipos y pagos confirmados" icon={<HandCoins size={20}/>}/>
+      <SummaryCard label="Dinero gastado" value={formatMoney(spent)} note="Gastos realmente pagados" icon={<ArrowUpRight size={20}/>}/>
+      <SummaryCard label="Dinero disponible" value={formatMoney(available)} note={available>=0?"Queda después de pagar los gastos":"Se gastó más de lo recibido"} icon={<WalletCards size={20}/>}/>
+      <SummaryCard label="Falta cobrar" value={formatMoney(pending)} note={`${activeJobs.length} trabajo${activeJobs.length===1?" activo":"s activos"}`} icon={<CircleDollarSign size={20}/>}/>
     </section>
-    <section className="mt-5 grid gap-5 lg:grid-cols-2"><article className="card p-5"><h2 className="font-extrabold">Últimos movimientos</h2><div className="mt-3 divide-y divide-[#dce1e7]">{demoMovements.slice(0,3).map(m=><div className="flex items-center gap-3 py-3" key={m.id}><span className={`grid size-9 place-items-center rounded-full ${m.type==="income"?"bg-[#d9e2eb] text-[#3d607d]":"bg-[#dde2e8] text-[#536176]"}`}>{m.type==="income"?<ArrowDownRight size={18}/>:<ArrowUpRight size={18}/>}</span><span className="min-w-0 flex-1"><b className="block truncate text-sm">{m.description}</b><small className="text-[#657181]">{m.date}</small></span><b className="text-sm">{m.type==="income"?"+":"−"}{formatMoney(m.amount)}</b></div>)}</div></article><article className="card p-5"><h2 className="font-extrabold">Gastos por categoría</h2><div className="mt-6 space-y-4">{[["Materiales",68,"$846,40"],["Mano de obra",18,"$224,20"],["Transporte",9,"$112,00"],["Otros",5,"$63,40"]].map(([name,width,total])=><div key={name as string}><div className="mb-1 flex justify-between text-sm"><span>{name}</span><b>{total}</b></div><div className="h-2 rounded bg-[#dfe3e8]"><div className="h-full rounded bg-[#476984]" style={{width:`${width}%`}}/></div></div>)}</div></article></section>
+
+    <FinancialInsights/>
+
+    <section className="mt-5 grid gap-5 xl:grid-cols-[1.08fr_.92fr]">
+      <article className="card p-5 sm:p-6">
+        <div><h2 className="text-lg font-extrabold">Así está el dinero</h2><p className="text-sm text-[var(--muted)]">Compara lo que ha entrado con lo que se ha usado.</p></div>
+        <div className="mt-6 grid h-64 grid-cols-3 items-end gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-muted)] p-4 sm:gap-6 sm:p-6">
+          {moneyBars.map(({label,value,note,color,Icon})=>{const height=Math.max(value>0?12:3,Math.round(Math.max(value,0)/moneyMax*100));return <div className="flex h-full min-w-0 flex-col justify-end text-center" key={label}><b className="mb-2 block text-xs sm:text-base">{formatMoney(value)}</b><div className="mx-auto w-full max-w-24 rounded-t-xl transition-all" style={{height:`${height}%`,backgroundColor:color}} aria-label={`${label}: ${formatMoney(value)}`}/><span className="mt-3 flex items-center justify-center gap-1 text-[11px] font-extrabold sm:text-sm"><Icon className="hidden sm:block" size={15}/>{label}</span><small className="mt-1 hidden text-[var(--muted)] sm:block">{note}</small></div>})}
+        </div>
+        <p className="mt-4 rounded-xl bg-[var(--surface-muted)] p-3 text-sm">{available>=0?<>Después de todos los gastos, quedan <b>{formatMoney(available)}</b> del dinero recibido.</>:<>Los gastos superan lo recibido por <b>{formatMoney(Math.abs(available))}</b>.</>}</p>
+      </article>
+
+      <article className="card p-5 sm:p-6">
+        <h2 className="text-lg font-extrabold">¿En qué se está gastando?</h2><p className="text-sm text-[var(--muted)]">Gastos confirmados, separados por tipo.</p>
+        {expenses.length?<div className="mt-6 space-y-5">{expenses.map(([name,value])=><div key={name}><div className="mb-2 flex items-end justify-between gap-3"><span className="text-sm font-bold">{name}</span><b>{formatMoney(value)}</b></div><div className="h-4 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[#9BA8AB]" style={{width:`${Math.max(4,Math.round(value/largestExpense*100))}%`}} aria-label={`${name}: ${formatMoney(value)}`}/></div><small className="mt-1 block text-[var(--muted)]">{spent?Math.round(value/spent*100):0}% de todos los gastos</small></div>)}</div>:<div className="mt-6 rounded-xl bg-[var(--surface-muted)] p-8 text-center text-sm text-[var(--muted)]">Todavía no hay gastos registrados.</div>}
+      </article>
+    </section>
+
+    <section className="card mt-5 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-5"><div><h2 className="text-lg font-extrabold">Cómo va cada trabajo</h2><p className="text-sm text-[var(--muted)]">Revisa cobros y gastos trabajo por trabajo.</p></div><Link href="/trabajos" className="btn-secondary">Ver todos<ChevronRight size={16}/></Link></div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[880px] text-left text-sm"><thead className="border-y border-[var(--line)] bg-[var(--surface-muted)] text-xs text-[var(--muted)]"><tr><th className="p-4 pl-5">Trabajo</th><th>Estado</th><th className="min-w-44">Cuánto han pagado</th><th className="min-w-44">Cuánto se ha gastado</th><th>Falta cobrar</th><th/></tr></thead><tbody>{jobs.slice(0,6).map(job=>{const paid=Math.min(100,Math.round(job.receivedCents/Math.max(job.agreedCents,1)*100)),expenseBase=Math.max(job.budgetCents??job.agreedCents,1),used=Math.min(100,Math.round(job.spentCents/expenseBase*100));return <tr className="border-b border-[var(--line)] last:border-0" key={job.id}><td className="p-4 pl-5"><b>{job.name}</b><small className="block text-[var(--muted)]">{job.clientName}</small></td><td><StatusBadge tone={job.status==="Terminado"?"gray":"green"}>{job.status}</StatusBadge></td><td className="pr-5"><div className="flex justify-between text-xs"><span>{formatMoney(job.receivedCents)}</span><b>{paid}%</b></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[#CCD0CF]" style={{width:`${paid}%`}}/></div></td><td className="pr-5"><div className="flex justify-between text-xs"><span>{formatMoney(job.spentCents)}</span><b>{used}%</b></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[#4A5C6A]" style={{width:`${used}%`}}/></div></td><td className="font-extrabold">{formatMoney(Math.max(job.agreedCents-job.receivedCents,0))}</td><td className="p-3"><Link href={`/trabajos?trabajo=${job.id}`} aria-label={`Abrir ${job.name}`} className="grid size-10 place-items-center rounded-xl hover:bg-[var(--surface-muted)]"><ChevronRight size={18}/></Link></td></tr>})}</tbody></table></div>
+      {!jobs.length&&<p className="p-8 text-center text-sm text-[var(--muted)]">Crea el primer trabajo para comenzar a ver el resumen.</p>}
+    </section>
+
+    <section className="card mt-5 overflow-hidden">
+      <div className="p-5"><h2 className="text-lg font-extrabold">Últimos movimientos</h2><p className="text-sm text-[var(--muted)]">Los anticipos, pagos y gastos más recientes.</p></div>
+      {recent.length?<div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="border-y border-[var(--line)] bg-[var(--surface-muted)] text-xs text-[var(--muted)]"><tr><th className="p-3 pl-5">Entró o salió</th><th>Descripción</th><th>Trabajo</th><th>Fecha</th><th className="pr-5 text-right">Valor</th></tr></thead><tbody>{recent.map(movement=><tr className="border-b border-[var(--line)] last:border-0" key={`${movement.type}-${movement.id}`}><td className="p-4 pl-5"><span className="inline-flex items-center gap-2 font-extrabold">{movement.type==="income"?<ArrowDownLeft size={17}/>:<ArrowUpRight size={17}/>} {movement.type==="income"?"Entró":"Salió"}</span></td><td><b>{movement.description}</b><small className="block text-[var(--muted)]">{movement.movementLabel}</small></td><td>{movement.jobName}<small className="block text-[var(--muted)]">{movement.clientName}</small></td><td>{formatDateOnly(movement.date)}</td><td className="pr-5 text-right text-base font-extrabold">{movement.type==="income"?"+":"−"}{formatMoney(movement.amountCents)}</td></tr>)}</tbody></table></div>:<p className="border-t border-[var(--line)] p-8 text-center text-sm text-[var(--muted)]">Todavía no hay movimientos registrados.</p>}
+    </section>
   </PageFrame>;
+}
+
+function SummaryCard({label,value,note,icon}:{label:string;value:string;note:string;icon:React.ReactNode}){
+  return <article className="card p-5"><div className="flex items-start justify-between gap-3"><span><small className="label block">{label}</small><strong className="mt-2 block text-2xl font-extrabold">{value}</strong></span><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--surface-muted)] text-[var(--brand)]">{icon}</span></div><p className="mt-3 text-xs text-[var(--muted)]">{note}</p></article>;
 }

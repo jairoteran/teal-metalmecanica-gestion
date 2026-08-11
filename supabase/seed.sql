@@ -1,4 +1,0 @@
--- Los usuarios de Auth no deben insertarse manualmente en SQL.
--- Después de aplicar migraciones, ejecuta `npm run seed:demo` para crear de forma
--- idempotente dos usuarios Auth, tres clientes, cuatro trabajos, presupuestos,
--- anticipos, gastos, un pendiente y un movimiento sin comprobante.

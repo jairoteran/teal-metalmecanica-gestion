@@ -35,6 +35,15 @@ export async function completeJobAction(_previous:ActionResult,form:FormData):Pr
   revalidatePath(`/trabajos/${parsed.data.jobId}`);revalidatePath("/trabajos");revalidatePath("/cuentas");return{ok:true};
 }
 
+export async function archiveJobAction(jobId:string):Promise<ActionResult>{
+  const user=await requireUser("admin"),id=z.string().uuid().safeParse(jobId);
+  if(!id.success)return{ok:false,error:"Trabajo inválido."};
+  const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
+  const{error}=await supabase.from("jobs").update({archived_at:new Date().toISOString(),updated_by:user.id}).eq("id",id.data).is("archived_at",null);
+  if(error)return{ok:false,error:"No se pudo eliminar el trabajo."};
+  revalidatePath("/trabajos");revalidatePath(`/trabajos/${id.data}`);revalidatePath("/clientes");revalidatePath("/reportes");revalidatePath("/cuentas");revalidatePath("/panel");return{ok:true};
+}
+
 const clientSchema=z.object({
   name:z.string().trim().min(2).max(160),identification:z.string().trim().max(40),phone:z.string().trim().min(7).max(30),
   email:z.string().trim().email().or(z.literal("")),address:z.string().trim().max(300),notes:z.string().trim().max(1000),
@@ -111,7 +120,25 @@ export async function createMovementAction(_previous:ActionResult,form:FormData)
     const{data:category}=await supabase.from("expense_categories").select("id").eq("name",parsed.data.category||"Otros").single();if(!category)return{ok:false,error:"La categoría no existe."};
     const{error}=await supabase.from("expense_transactions").insert({...common,category_id:category.id,spent_by:user.id});if(error)return{ok:false,error:"No se pudo registrar el gasto."};
   }
-  revalidatePath("/movimientos");revalidatePath("/panel");revalidatePath("/trabajos");revalidatePath(`/trabajos/${parsed.data.jobId}`);return{ok:true};
+  revalidatePath("/panel");revalidatePath("/trabajos");revalidatePath(`/trabajos/${parsed.data.jobId}`);return{ok:true};
+}
+
+const householdSchema=z.object({type:z.enum(["income","expense"]),category:z.string().trim().min(2).max(80),description:z.string().trim().min(2).max(300),amount:z.string(),date:z.string().date(),paymentMethod:z.enum(["cash","transfer","deposit","card","other"])});
+export async function createHouseholdTransactionAction(_previous:ActionResult,form:FormData):Promise<ActionResult>{
+  const user=await requireUser(),parsed=householdSchema.safeParse(Object.fromEntries(form));
+  if(!parsed.success)return{ok:false,error:"Revisa el tipo, categoría, fecha, descripción y valor."};
+  let amountCents:number;try{amountCents=decimalToCents(parsed.data.amount)}catch{return{ok:false,error:"El valor no es válido."}}if(amountCents<=0)return{ok:false,error:"El valor debe ser mayor que cero."};
+  const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
+  const{error}=await supabase.from("household_transactions").insert({transaction_type:parsed.data.type,category:parsed.data.category,description:parsed.data.description,amount_cents:amountCents,transaction_date:parsed.data.date,payment_method:parsed.data.paymentMethod,registered_by:user.id});
+  if(error)return{ok:false,error:error.code==="PGRST205"||error.code==="42P01"?"Falta aplicar la migración 005 en Supabase.":"No se pudo guardar el movimiento de la casa."};
+  revalidatePath("/casa");return{ok:true};
+}
+
+export async function deleteHouseholdTransactionAction(transactionId:string):Promise<ActionResult>{
+  await requireUser("admin");const id=z.string().uuid().safeParse(transactionId);if(!id.success)return{ok:false,error:"Movimiento inválido."};
+  const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
+  const{error}=await supabase.from("household_transactions").delete().eq("id",id.data);if(error)return{ok:false,error:"No se pudo eliminar el movimiento."};
+  revalidatePath("/casa");return{ok:true};
 }
 
 const quoteItemSchema=z.object({description:z.string().trim().min(2).max(300),quantity:z.string(),unit:z.string().trim().max(30),unitPrice:z.string()});
@@ -144,6 +171,12 @@ export async function updateQuoteStatusAction(id:string,status:"draft"|"sent"|"a
   revalidatePath("/proformas");return{ok:true};
 }
 
+export async function deleteQuoteAction(id:string):Promise<ActionResult>{
+  await requireUser("admin");const quoteId=z.string().uuid().safeParse(id);if(!quoteId.success)return{ok:false,error:"Proforma inválida."};
+  const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};const{error}=await supabase.from("quotes").delete().eq("id",quoteId.data);
+  if(error)return{ok:false,error:"No se pudo eliminar la proforma."};revalidatePath("/proformas");return{ok:true};
+}
+
 const accountSchema=z.object({jobId:z.string().uuid(),description:z.string().trim().min(2).max(500),reference:z.string().trim().max(100),issueDate:z.string().date(),dueDate:z.string().date(),amount:z.string()}).refine(data=>data.dueDate>=data.issueDate,{message:"El vencimiento no puede ser anterior a la emisión."});
 export async function createPayableAction(_previous:ActionResult,form:FormData):Promise<ActionResult>{
   const user=await requireUser("admin"),supplier=z.string().trim().min(2).max(180).safeParse(form.get("supplierName")),parsed=accountSchema.safeParse(Object.fromEntries(form));
@@ -166,5 +199,5 @@ export async function markAccountPaidAction(kind:"payable"|"receivable",id:strin
   await requireUser("admin");const parsed=z.object({kind:z.enum(["payable","receivable"]),id:z.string().uuid(),date:z.string().date(),paymentMethod:z.enum(["cash","transfer","deposit","check","other"])}).safeParse({kind,id,date,paymentMethod});
   if(!parsed.success)return{ok:false,error:"Revisa la fecha y forma de pago."};const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
   const{error}=await supabase.rpc("settle_business_account",{p_kind:parsed.data.kind,p_account_id:parsed.data.id,p_date:parsed.data.date,p_payment_method:parsed.data.paymentMethod});if(error)return{ok:false,error:missingBusinessTables(error)?"Falta aplicar la migración de cuentas en Supabase.":"No se pudo registrar el pago y saldar la cuenta."};
-  revalidatePath("/cuentas");revalidatePath("/movimientos");revalidatePath("/panel");return{ok:true};
+  revalidatePath("/cuentas");revalidatePath("/panel");return{ok:true};
 }

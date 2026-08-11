@@ -1,4 +1,4 @@
-import { demoClients, demoJobs, demoMovements } from "@/lib/demo-data";
+import { e2eClients, e2eJobs, e2eMovements } from "@/lib/e2e-fixtures";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { ReceiptSummary } from "@/components/receipt-manager";
 
@@ -6,33 +6,43 @@ export type WorkspaceClient={id:string;name:string;identification:string;phone:s
 export type WorkspaceJob={id:string;code:string;name:string;clientId:string;clientName:string;status:string;agreedCents:number;receivedCents:number;spentCents:number;budgetCents:number|null;advancePercent:number;createdAt:string;startDate:string|null;due:string|null};
 export type MovementRow={id:string;jobId:string;type:"income"|"expense";movementLabel:string;description:string;jobName:string;clientName:string;amountCents:number;date:string;status:"pending"|"confirmed"|"voided";paymentMethod:string;receipts:ReceiptSummary[]};
 export type BudgetItem={id:string;description:string;quantity:number;unit:string;unitPriceCents:number;totalCents:number;createdAt:string};
-export type QuoteItem={id:string;description:string;quantity:number;unit:string;unitPriceCents:number;totalCents:number};
+type QuoteItem={id:string;description:string;quantity:number;unit:string;unitPriceCents:number;totalCents:number};
 export type QuoteRow={id:string;number:string;clientId:string|null;clientName:string;jobId:string|null;jobName:string|null;title:string;issueDate:string;status:"draft"|"sent"|"approved"|"rejected"|"expired";companyName:string;qualification:string;companyAddress:string;materials:string;paymentTerms:string;closingText:string;signerName:string;taxPercent:number;subtotalCents:number;taxCents:number;totalCents:number;items:QuoteItem[]};
 export type AccountRow={id:string;kind:"payable"|"receivable";jobId:string;jobName:string;clientName:string;supplierName:string;description:string;reference:string;issueDate:string;dueDate:string;amountCents:number;paidCents:number;status:"pending"|"partial"|"paid"|"cancelled"};
+export type HouseholdTransaction={id:string;type:"income"|"expense";category:string;description:string;amountCents:number;date:string;paymentMethod:string;createdAt:string};
 
 const statuses:Record<string,string>={quote:"En curso",pending_approval:"En curso",approved:"En curso",in_progress:"En curso",paused:"En curso",finished:"Terminado",delivered:"Terminado",cancelled:"Terminado"};
 const payments:Record<string,string>={cash:"Efectivo",transfer:"Transferencia",deposit:"Depósito",check:"Cheque",other:"Otro"};
+const householdPayments:Record<string,string>={...payments,card:"Tarjeta"};
+const isE2E=process.env.E2E_FIXTURE_MODE==="1";
 
-function demoWorkspace(){
-  const clients:WorkspaceClient[]=demoClients.map((client,index)=>{const jobs=demoJobs.filter(job=>job.client===client.name);return{id:`1000000${index+1}-0000-4000-8000-000000000000`,name:client.name,identification:"",phone:client.phone,email:"",address:"",notes:"",jobCount:jobs.length,pendingCents:jobs.reduce((total,job)=>total+job.agreed-job.received,0),createdAt:`2026-0${index+5}-01`}});
-  const jobs:WorkspaceJob[]=demoJobs.map((job,index)=>({id:job.id,code:job.code,name:job.name,clientId:clients.find(client=>client.name===job.client)?.id??"",clientName:job.client,status:job.status==="Terminado"?"Terminado":"En curso",agreedCents:job.agreed,receivedCents:job.received,spentCents:job.spent,budgetCents:job.budget,advancePercent:50,createdAt:`2026-07-${String(index+10).padStart(2,"0")}`,startDate:`2026-07-${String(index+12).padStart(2,"0")}`,due:`2026-08-${String(index+12).padStart(2,"0")}`}));
+export async function loadHouseholdTransactions():Promise<HouseholdTransaction[]>{
+  const supabase=await createServerSupabaseClient();if(!supabase)return[];
+  const{data,error}=await supabase.from("household_transactions").select("id,transaction_type,category,description,amount_cents,transaction_date,payment_method,created_at").order("transaction_date",{ascending:false}).order("created_at",{ascending:false});
+  if(error)return[];
+  return(data??[]).map(row=>({id:row.id,type:row.transaction_type as "income"|"expense",category:row.category,description:row.description,amountCents:Number(row.amount_cents),date:row.transaction_date,paymentMethod:householdPayments[row.payment_method]??"Otro",createdAt:row.created_at}));
+}
+
+function e2eWorkspace(){
+  const clients:WorkspaceClient[]=e2eClients.map((client,index)=>{const jobs=e2eJobs.filter(job=>job.client===client.name);return{id:`1000000${index+1}-0000-4000-8000-000000000000`,name:client.name,identification:"",phone:client.phone,email:"",address:"",notes:"",jobCount:jobs.length,pendingCents:jobs.reduce((total,job)=>total+job.agreed-job.received,0),createdAt:`2026-0${index+5}-01`}});
+  const jobs:WorkspaceJob[]=e2eJobs.map((job,index)=>({id:job.id,code:job.code,name:job.name,clientId:clients.find(client=>client.name===job.client)?.id??"",clientName:job.client,status:job.status==="Terminado"?"Terminado":"En curso",agreedCents:job.agreed,receivedCents:job.received,spentCents:job.spent,budgetCents:job.budget,advancePercent:50,createdAt:`2026-07-${String(index+10).padStart(2,"0")}`,startDate:`2026-07-${String(index+12).padStart(2,"0")}`,due:`2026-08-${String(index+12).padStart(2,"0")}`}));
   return{clients,jobs};
 }
 
 export async function loadJobsWorkspace(){
-  const supabase=await createServerSupabaseClient();if(!supabase)return demoWorkspace();
+  const supabase=await createServerSupabaseClient();if(!supabase)return isE2E?e2eWorkspace():{clients:[],jobs:[]};
   const[{data:clientRows,error:clientError},{data:jobRows,error:jobError},{data:incomes},{data:expenses}]=await Promise.all([
     supabase.from("clients").select("id,name,identification,phone,email,address,notes,archived_at,created_at").order("name"),
     supabase.from("jobs").select("id,code,client_id,name,status,agreed_value_cents,internal_budget_cents,advance_percent,created_at,start_date,estimated_delivery_date").is("archived_at",null).order("created_at",{ascending:false}),
-    supabase.from("income_transactions").select("job_id,amount_cents").eq("status","confirmed"),
+    supabase.from("income_transactions").select("job_id,amount_cents,income_type,transaction_date").eq("status","confirmed"),
     supabase.from("expense_transactions").select("job_id,amount_cents").eq("status","confirmed"),
   ]);
-  if(clientError||jobError)return demoWorkspace();
-  const received=new Map<string,number>(),spent=new Map<string,number>();
-  for(const row of incomes??[])received.set(row.job_id,(received.get(row.job_id)??0)+Number(row.amount_cents));
+  if(clientError||jobError)return{clients:[],jobs:[]};
+  const received=new Map<string,number>(),spent=new Map<string,number>(),firstPaymentDate=new Map<string,string>();
+  for(const row of incomes??[]){received.set(row.job_id,(received.get(row.job_id)??0)+Number(row.amount_cents));const saved=firstPaymentDate.get(row.job_id);if(!saved||row.transaction_date<saved)firstPaymentDate.set(row.job_id,row.transaction_date)}
   for(const row of expenses??[])spent.set(row.job_id,(spent.get(row.job_id)??0)+Number(row.amount_cents));
   const allClients=clientRows??[],clientNames=new Map(allClients.map(row=>[row.id,row.name]));
-  const jobs:WorkspaceJob[]=(jobRows??[]).map(row=>({id:row.id,code:row.code,name:row.name,clientId:row.client_id,clientName:clientNames.get(row.client_id)??"Cliente archivado",status:statuses[row.status]??"En curso",agreedCents:Number(row.agreed_value_cents),receivedCents:received.get(row.id)??0,spentCents:spent.get(row.id)??0,budgetCents:row.internal_budget_cents===null?null:Number(row.internal_budget_cents),advancePercent:Number(row.advance_percent??50),createdAt:row.created_at,startDate:row.start_date,due:row.estimated_delivery_date}));
+  const jobs:WorkspaceJob[]=(jobRows??[]).map(row=>({id:row.id,code:row.code,name:row.name,clientId:row.client_id,clientName:clientNames.get(row.client_id)??"Cliente archivado",status:statuses[row.status]??"En curso",agreedCents:Number(row.agreed_value_cents),receivedCents:received.get(row.id)??0,spentCents:spent.get(row.id)??0,budgetCents:row.internal_budget_cents===null?null:Number(row.internal_budget_cents),advancePercent:Number(row.advance_percent??50),createdAt:row.created_at,startDate:row.start_date??firstPaymentDate.get(row.id)??null,due:row.estimated_delivery_date}));
   const clients:WorkspaceClient[]=allClients.filter(row=>row.archived_at===null).map(row=>{const own=jobs.filter(job=>job.clientId===row.id);return{id:row.id,name:row.name,identification:row.identification??"",phone:row.phone,email:row.email??"",address:row.address??"",notes:row.notes??"",jobCount:own.length,pendingCents:own.reduce((total,job)=>total+job.agreedCents-job.receivedCents,0),createdAt:row.created_at}});
   return{clients,jobs};
 }
@@ -47,7 +57,7 @@ export async function loadJobBudgetItems(jobId:string):Promise<BudgetItem[]>{
 
 export async function loadMovements():Promise<MovementRow[]>{
   const supabase=await createServerSupabaseClient();
-  if(!supabase)return demoMovements.map((movement,index)=>({id:`5000000${index+1}-0000-4000-8000-000000000000`,jobId:demoJobs[index%demoJobs.length].id,type:movement.type as "income"|"expense",movementLabel:movement.type==="income"?"Anticipo":"Materiales",description:movement.description,jobName:demoJobs[index%demoJobs.length].name,clientName:demoJobs[index%demoJobs.length].client,amountCents:movement.amount,date:index<2?"2026-08-02":"2026-08-01",status:movement.confirmed?"confirmed":"pending",paymentMethod:"Efectivo",receipts:index===0?[{id:"90000001-0000-4000-8000-000000000000",fileName:"comprobante-demostracion.jpg",mimeType:"image/jpeg",createdAt:"2026-08-02"}]:[]}));
+  if(!supabase)return isE2E?e2eMovements.map((movement,index)=>({id:`5000000${index+1}-0000-4000-8000-000000000000`,jobId:e2eJobs[index%e2eJobs.length].id,type:movement.type as "income"|"expense",movementLabel:movement.type==="income"?"Anticipo":"Materiales",description:movement.description,jobName:e2eJobs[index%e2eJobs.length].name,clientName:e2eJobs[index%e2eJobs.length].client,amountCents:movement.amount,date:index<2?"2026-08-02":"2026-08-01",status:movement.confirmed?"confirmed":"pending",paymentMethod:"Efectivo",receipts:index===0?[{id:"90000001-0000-4000-8000-000000000000",fileName:"comprobante-prueba.jpg",mimeType:"image/jpeg",createdAt:"2026-08-02"}]:[]})):[];
   const[{data:jobs},{data:clients},{data:incomes},{data:expenses},{data:categories},{data:attachments}]=await Promise.all([
     supabase.from("jobs").select("id,name,client_id"),supabase.from("clients").select("id,name"),
     supabase.from("income_transactions").select("id,job_id,income_type,description,amount_cents,transaction_date,status,payment_method,created_at").order("created_at",{ascending:false}),
@@ -64,6 +74,7 @@ export async function loadMovements():Promise<MovementRow[]>{
 export async function loadBusinessAccounts():Promise<{quotes:QuoteRow[];payables:AccountRow[];receivables:AccountRow[]}>{
   const supabase=await createServerSupabaseClient(),{clients,jobs}=await loadJobsWorkspace();
   if(!supabase){
+    if(!isE2E)return{quotes:[],payables:[],receivables:[]};
     const quote:QuoteRow={id:"70000001-0000-4000-8000-000000000000",number:"PRO-2026-001",clientId:clients[0]?.id??null,clientName:"CURTIDURÍA TUNGURAHUA",jobId:jobs[0]?.id??null,jobName:jobs[0]?.name??null,title:"PASAMANOS METÁLICOS",issueDate:"2026-08-02",status:"draft",companyName:"TE&AL METALMECANICA",qualification:"CALIFICACIÓN ARTESANAL",companyAddress:"AMBATO, PARROQUIA CUNCHIBAMBA",materials:"TUBO REDONDO DE 45 mm GALVANIZADO\nPINTURA ESMALTE",paymentTerms:"50% AL CONFIRMAR EL TRABAJO\n50% CONTRAENTREGA",closingText:"ATENTAMENTE,",signerName:"TEC. JAIRO TERAN",taxPercent:0,subtotalCents:54900,taxCents:0,totalCents:54900,items:[{id:"71000001-0000-4000-8000-000000000000",description:"PASAMANOS METÁLICOS",quantity:14.46,unit:"m/l",unitPriceCents:3800,totalCents:54900}]};
     const payable:AccountRow={id:"72000001-0000-4000-8000-000000000000",kind:"payable",jobId:jobs[0]?.id??"",jobName:jobs[0]?.name??"Cubierta de patio",clientName:jobs[0]?.clientName??"Carlos Mena",supplierName:"Ferretería Central",description:"Tubos y planchas galvanizadas",reference:"FAC-1042",issueDate:"2026-08-01",dueDate:"2026-08-10",amountCents:85000,paidCents:25000,status:"partial"};
     const receivable:AccountRow={id:"73000001-0000-4000-8000-000000000000",kind:"receivable",jobId:jobs[0]?.id??"",jobName:jobs[0]?.name??"Cubierta de patio",clientName:jobs[0]?.clientName??"Carlos Mena",supplierName:"",description:"Saldo final del trabajo",reference:"PRO-2026-001",issueDate:"2026-08-02",dueDate:"2026-08-12",amountCents:120000,paidCents:0,status:"pending"};
