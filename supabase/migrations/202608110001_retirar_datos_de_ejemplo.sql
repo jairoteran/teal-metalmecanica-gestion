@@ -1,191 +1,176 @@
 -- Retira los datos ficticios del antiguo modo DEMO.
--- Es seguro ejecutar esta migracion mas de una vez.
-begin;
-
-create temporary table _demo_clients (
-  id uuid primary key
-) on commit drop;
-
-insert into _demo_clients (id)
-select id
-from public.clients
-where id in (
-  '10000001-0000-4000-8000-000000000000',
-  '10000002-0000-4000-8000-000000000000',
-  '10000003-0000-4000-8000-000000000000'
-)
-or name ilike '%(DEMO)%';
-
-create temporary table _demo_jobs (
-  id uuid primary key
-) on commit drop;
-
-insert into _demo_jobs (id)
-select id
-from public.jobs
-where id in (
-  '00000001-0000-4000-8000-000000000000',
-  '00000002-0000-4000-8000-000000000000',
-  '00000003-0000-4000-8000-000000000000',
-  '00000004-0000-4000-8000-000000000000'
-)
-or client_id in (select id from _demo_clients)
-or code like 'DEMO-%'
-or name ilike '%(DEMO)%';
-
-create temporary table _demo_incomes (
-  id uuid primary key
-) on commit drop;
-
-insert into _demo_incomes (id)
-select id
-from public.income_transactions
-where id in (
-  '30000001-0000-4000-8000-000000000000',
-  '30000002-0000-4000-8000-000000000000'
-)
-or job_id in (select id from _demo_jobs);
-
-create temporary table _demo_expenses (
-  id uuid primary key
-) on commit drop;
-
-insert into _demo_expenses (id)
-select id
-from public.expense_transactions
-where id in (
-  '40000001-0000-4000-8000-000000000000',
-  '40000002-0000-4000-8000-000000000000',
-  '40000003-0000-4000-8000-000000000000'
-)
-or job_id in (select id from _demo_jobs);
-
--- Conserva los ids para retirar tambien sus registros de auditoria.
-create temporary table _demo_entity_ids (
-  entity_id text primary key
-) on commit drop;
-
-insert into _demo_entity_ids (entity_id)
-select id::text from _demo_clients
-union
-select id::text from _demo_jobs
-union
-select id::text from _demo_incomes
-union
-select id::text from _demo_expenses
-union
-select id::text from public.attachments
-where id = '90000001-0000-4000-8000-000000000000'
-   or job_id in (select id from _demo_jobs)
-   or income_id in (select id from _demo_incomes)
-   or expense_id in (select id from _demo_expenses)
-union
-select id::text from public.quotes
-where id = '70000001-0000-4000-8000-000000000000'
-   or job_id in (select id from _demo_jobs)
-   or client_id in (select id from _demo_clients)
-union
-select item.id::text
-from public.quote_items item
-join public.quotes quote on quote.id = item.quote_id
-where quote.id = '70000001-0000-4000-8000-000000000000'
-   or quote.job_id in (select id from _demo_jobs)
-   or quote.client_id in (select id from _demo_clients)
-union
-select id::text from public.payable_accounts
-where id = '72000001-0000-4000-8000-000000000000'
-   or job_id in (select id from _demo_jobs)
-union
-select id::text from public.receivable_schedules
-where id = '73000001-0000-4000-8000-000000000000'
-   or job_id in (select id from _demo_jobs)
-union
-select id::text from public.job_budget_items
-where id in (
-  '20000001-0000-4000-8000-000000000000',
-  '20000002-0000-4000-8000-000000000000'
-)
-or job_id in (select id from _demo_jobs)
-on conflict do nothing;
-
--- Un comprobante puede apuntar directamente al trabajo, ingreso o gasto.
--- Por eso deben eliminarse todos antes de borrar los movimientos.
-delete from public.attachments
-where id = '90000001-0000-4000-8000-000000000000'
-   or job_id in (select id from _demo_jobs)
-   or income_id in (select id from _demo_incomes)
-   or expense_id in (select id from _demo_expenses);
-
-delete from public.quote_items
-where quote_id in (
-  select id
-  from public.quotes
-  where id = '70000001-0000-4000-8000-000000000000'
-     or job_id in (select id from _demo_jobs)
-     or client_id in (select id from _demo_clients)
-);
-
-delete from public.quotes
-where id = '70000001-0000-4000-8000-000000000000'
-   or job_id in (select id from _demo_jobs)
-   or client_id in (select id from _demo_clients);
-
-delete from public.payable_accounts
-where id = '72000001-0000-4000-8000-000000000000'
-   or job_id in (select id from _demo_jobs);
-
-delete from public.receivable_schedules
-where id = '73000001-0000-4000-8000-000000000000'
-   or job_id in (select id from _demo_jobs);
-
-delete from public.job_budget_items
-where id in (
-  '20000001-0000-4000-8000-000000000000',
-  '20000002-0000-4000-8000-000000000000'
-)
-or job_id in (select id from _demo_jobs);
-
--- Compatibilidad con instalaciones que aun conservan las tablas antiguas de voz.
+-- Es seguro ejecutar este bloque mas de una vez y no usa tablas temporales.
 do $$
+declare
+  demo_client_ids uuid[];
+  demo_job_ids uuid[];
+  demo_income_ids uuid[];
+  demo_expense_ids uuid[];
+  demo_entity_ids text[];
 begin
+  select coalesce(array_agg(id), array[]::uuid[])
+  into demo_client_ids
+  from public.clients
+  where id = any(array[
+    '10000001-0000-4000-8000-000000000000'::uuid,
+    '10000002-0000-4000-8000-000000000000'::uuid,
+    '10000003-0000-4000-8000-000000000000'::uuid
+  ])
+  or name ilike '%(DEMO)%';
+
+  select coalesce(array_agg(id), array[]::uuid[])
+  into demo_job_ids
+  from public.jobs
+  where id = any(array[
+    '00000001-0000-4000-8000-000000000000'::uuid,
+    '00000002-0000-4000-8000-000000000000'::uuid,
+    '00000003-0000-4000-8000-000000000000'::uuid,
+    '00000004-0000-4000-8000-000000000000'::uuid
+  ])
+  or client_id = any(demo_client_ids)
+  or code like 'DEMO-%'
+  or name ilike '%(DEMO)%';
+
+  select coalesce(array_agg(id), array[]::uuid[])
+  into demo_income_ids
+  from public.income_transactions
+  where id = any(array[
+    '30000001-0000-4000-8000-000000000000'::uuid,
+    '30000002-0000-4000-8000-000000000000'::uuid
+  ])
+  or job_id = any(demo_job_ids);
+
+  select coalesce(array_agg(id), array[]::uuid[])
+  into demo_expense_ids
+  from public.expense_transactions
+  where id = any(array[
+    '40000001-0000-4000-8000-000000000000'::uuid,
+    '40000002-0000-4000-8000-000000000000'::uuid,
+    '40000003-0000-4000-8000-000000000000'::uuid
+  ])
+  or job_id = any(demo_job_ids);
+
+  -- Conserva todos los ids antes de borrar para retirar tambien su auditoria.
+  select coalesce(array_agg(entity_id), array[]::text[])
+  into demo_entity_ids
+  from (
+    select unnest(demo_client_ids)::text as entity_id
+    union
+    select unnest(demo_job_ids)::text
+    union
+    select unnest(demo_income_ids)::text
+    union
+    select unnest(demo_expense_ids)::text
+    union
+    select id::text from public.attachments
+    where id = '90000001-0000-4000-8000-000000000000'::uuid
+       or job_id = any(demo_job_ids)
+       or income_id = any(demo_income_ids)
+       or expense_id = any(demo_expense_ids)
+    union
+    select id::text from public.quotes
+    where id = '70000001-0000-4000-8000-000000000000'::uuid
+       or job_id = any(demo_job_ids)
+       or client_id = any(demo_client_ids)
+    union
+    select item.id::text
+    from public.quote_items item
+    join public.quotes quote on quote.id = item.quote_id
+    where quote.id = '70000001-0000-4000-8000-000000000000'::uuid
+       or quote.job_id = any(demo_job_ids)
+       or quote.client_id = any(demo_client_ids)
+    union
+    select id::text from public.payable_accounts
+    where id = '72000001-0000-4000-8000-000000000000'::uuid
+       or job_id = any(demo_job_ids)
+    union
+    select id::text from public.receivable_schedules
+    where id = '73000001-0000-4000-8000-000000000000'::uuid
+       or job_id = any(demo_job_ids)
+    union
+    select id::text from public.job_budget_items
+    where id = any(array[
+      '20000001-0000-4000-8000-000000000000'::uuid,
+      '20000002-0000-4000-8000-000000000000'::uuid
+    ])
+    or job_id = any(demo_job_ids)
+  ) as entities;
+
+  -- Los comprobantes deben salir antes que los movimientos que referencian.
+  delete from public.attachments
+  where id = '90000001-0000-4000-8000-000000000000'::uuid
+     or job_id = any(demo_job_ids)
+     or income_id = any(demo_income_ids)
+     or expense_id = any(demo_expense_ids);
+
+  delete from public.quote_items
+  where quote_id in (
+    select id from public.quotes
+    where id = '70000001-0000-4000-8000-000000000000'::uuid
+       or job_id = any(demo_job_ids)
+       or client_id = any(demo_client_ids)
+  );
+
+  delete from public.quotes
+  where id = '70000001-0000-4000-8000-000000000000'::uuid
+     or job_id = any(demo_job_ids)
+     or client_id = any(demo_client_ids);
+
+  delete from public.payable_accounts
+  where id = '72000001-0000-4000-8000-000000000000'::uuid
+     or job_id = any(demo_job_ids);
+
+  delete from public.receivable_schedules
+  where id = '73000001-0000-4000-8000-000000000000'::uuid
+     or job_id = any(demo_job_ids);
+
+  delete from public.job_budget_items
+  where id = any(array[
+    '20000001-0000-4000-8000-000000000000'::uuid,
+    '20000002-0000-4000-8000-000000000000'::uuid
+  ])
+  or job_id = any(demo_job_ids);
+
+  -- Compatibilidad con instalaciones que aun conservan las tablas de voz.
   if to_regclass('public.pending_movements') is not null then
-    execute 'delete from public.pending_movements where job_id in (select id from _demo_jobs)';
+    execute 'delete from public.pending_movements where job_id = any($1)'
+    using demo_job_ids;
   end if;
   if to_regclass('public.voice_registrations') is not null then
-    execute 'delete from public.voice_registrations where selected_job_id in (select id from _demo_jobs)';
+    execute 'delete from public.voice_registrations where selected_job_id = any($1)'
+    using demo_job_ids;
   end if;
-end $$;
 
--- Los movimientos confirmados son inmutables para la aplicacion. La limpieza
--- administrativa desactiva su proteccion solo dentro de esta transaccion.
-alter table public.income_transactions disable trigger protect_income;
-alter table public.expense_transactions disable trigger protect_expense;
+  -- Los movimientos confirmados son inmutables para la aplicacion. Esta
+  -- limpieza administrativa desactiva la proteccion dentro del mismo bloque.
+  execute 'alter table public.income_transactions disable trigger protect_income';
+  execute 'alter table public.expense_transactions disable trigger protect_expense';
 
-delete from public.income_transactions
-where id in (select id from _demo_incomes);
+  delete from public.income_transactions
+  where id = any(demo_income_ids);
 
-delete from public.expense_transactions
-where id in (select id from _demo_expenses);
+  delete from public.expense_transactions
+  where id = any(demo_expense_ids);
 
-alter table public.income_transactions enable trigger protect_income;
-alter table public.expense_transactions enable trigger protect_expense;
+  execute 'alter table public.income_transactions enable trigger protect_income';
+  execute 'alter table public.expense_transactions enable trigger protect_expense';
 
-delete from public.jobs
-where id in (select id from _demo_jobs);
+  delete from public.jobs
+  where id = any(demo_job_ids);
 
-delete from public.clients
-where id in (select id from _demo_clients);
+  delete from public.clients
+  where id = any(demo_client_ids);
 
-delete from public.audit_logs
-where entity_id in (select entity_id from _demo_entity_ids);
+  delete from public.audit_logs
+  where entity_id = any(demo_entity_ids);
 
--- La cuenta publica del antiguo entorno de demostracion no debe conservar acceso.
-update public.profiles as profile
-set full_name = 'Cuenta de demostracion desactivada',
-    role = 'operator',
-    active = false
-from auth.users as account
-where profile.id = account.id
-  and account.email = 'admin.demo@tallerclaro.local';
-
-commit;
+  -- La cuenta publica del antiguo entorno de demostracion no conserva acceso.
+  update public.profiles as profile
+  set full_name = 'Cuenta de demostracion desactivada',
+      role = 'operator',
+      active = false
+  from auth.users as account
+  where profile.id = account.id
+    and account.email = 'admin.demo@tallerclaro.local';
+end
+$$;
