@@ -12,9 +12,21 @@ export async function POST(request: Request) {
   const parsed = loginSchema.safeParse(await request.json().catch(() => null));
   const configuredEmail = process.env.ADMIN_LOGIN_EMAIL;
   const supabase = await createServerSupabaseClient();
-  if (!parsed.success || !configuredEmail || !supabase) {
+  if (!parsed.success) {
     return NextResponse.json(
-      { error: "El inicio de sesión no está configurado." },
+      { error: "Revisa el usuario y la contraseña." },
+      { status: 400 },
+    );
+  }
+  if (!configuredEmail) {
+    return NextResponse.json(
+      { error: "Falta configurar el usuario del sistema. Reinicia la aplicación después de guardar ADMIN_LOGIN_EMAIL." },
+      { status: 503 },
+    );
+  }
+  if (!supabase) {
+    return NextResponse.json(
+      { error: "Falta configurar la conexión con Supabase." },
       { status: 503 },
     );
   }

@@ -9,9 +9,18 @@ export async function POST(request: Request) {
   const parsed = recoverySchema.safeParse(await request.json().catch(() => null));
   const configuredEmail = process.env.ADMIN_LOGIN_EMAIL;
   const supabase = await createServerSupabaseClient();
-  if (!parsed.success || !configuredEmail || !supabase) {
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Escribe un usuario válido." }, { status: 400 });
+  }
+  if (!configuredEmail) {
     return NextResponse.json(
-      { error: "La recuperación no está configurada." },
+      { error: "Falta configurar el usuario del sistema." },
+      { status: 503 },
+    );
+  }
+  if (!supabase) {
+    return NextResponse.json(
+      { error: "Falta configurar la conexión con Supabase." },
       { status: 503 },
     );
   }
