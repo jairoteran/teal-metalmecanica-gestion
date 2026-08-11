@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
+import { isE2EFixtureMode } from "@/lib/runtime";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const allowedTypes=new Set(["image/jpeg","image/png","image/webp","application/pdf"]);
@@ -15,7 +16,7 @@ export async function POST(request:Request){
   if(!metadata.success)return NextResponse.json({error:"Movimiento inválido"},{status:400});
   if(!(file instanceof File)||!allowedTypes.has(file.type)||file.size>10*1024*1024)return NextResponse.json({error:"Usa JPG, PNG, WebP o PDF de máximo 10 MB."},{status:400});
   const supabase=await createServerSupabaseClient();
-  if(!supabase)return process.env.E2E_FIXTURE_MODE==="1"?NextResponse.json({ok:true}):NextResponse.json({error:"El almacenamiento no está configurado."},{status:503});
+  if(!supabase)return isE2EFixtureMode?NextResponse.json({ok:true}):NextResponse.json({error:"El almacenamiento no está configurado."},{status:503});
   const table=metadata.data.transactionType==="income"?"income_transactions":"expense_transactions";
   const {data:transaction}=await supabase.from(table).select("id,job_id").eq("id",metadata.data.transactionId).single();
   if(!transaction)return NextResponse.json({error:"No tienes acceso a este movimiento."},{status:404});
@@ -34,7 +35,7 @@ export async function GET(request:Request){
   if(!user)return NextResponse.json({error:"No autorizado"},{status:401});
   const id=new URL(request.url).searchParams.get("id"),supabase=await createServerSupabaseClient();
   if(!id)return NextResponse.json({error:"Archivo inválido"},{status:400});
-  if(!supabase)return process.env.E2E_FIXTURE_MODE==="1"?NextResponse.json({url:"/test-receipt.svg",expiresIn:60},{headers:{"Cache-Control":"no-store"}}):NextResponse.json({error:"El almacenamiento no está configurado."},{status:503});
+  if(!supabase)return isE2EFixtureMode?NextResponse.json({url:"/test-receipt.svg",expiresIn:60},{headers:{"Cache-Control":"no-store"}}):NextResponse.json({error:"El almacenamiento no está configurado."},{status:503});
   const {data:attachment}=await supabase.from("attachments").select("storage_path").eq("id",id).single();
   if(!attachment)return NextResponse.json({error:"No encontrado"},{status:404});
   const {data,error}=await supabase.storage.from("private-documents").createSignedUrl(attachment.storage_path,60);

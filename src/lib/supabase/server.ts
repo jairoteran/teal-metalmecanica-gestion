@@ -1,8 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { isE2EFixtureMode } from "@/lib/runtime";
 
 export async function createServerSupabaseClient() {
-  if (process.env.E2E_FIXTURE_MODE === "1") return null;
+  if (isE2EFixtureMode) return null;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;

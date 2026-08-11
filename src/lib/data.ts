@@ -1,4 +1,5 @@
 import { e2eClients, e2eJobs, e2eMovements } from "@/lib/e2e-fixtures";
+import { isE2EFixtureMode } from "@/lib/runtime";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { ReceiptSummary } from "@/components/receipt-manager";
 
@@ -14,7 +15,7 @@ export type HouseholdTransaction={id:string;type:"income"|"expense";category:str
 const statuses:Record<string,string>={quote:"En curso",pending_approval:"En curso",approved:"En curso",in_progress:"En curso",paused:"En curso",finished:"Terminado",delivered:"Terminado",cancelled:"Terminado"};
 const payments:Record<string,string>={cash:"Efectivo",transfer:"Transferencia",deposit:"Depósito",check:"Cheque",other:"Otro"};
 const householdPayments:Record<string,string>={...payments,card:"Tarjeta"};
-const isE2E=process.env.E2E_FIXTURE_MODE==="1";
+const isE2E=isE2EFixtureMode;
 
 export async function loadHouseholdTransactions():Promise<HouseholdTransaction[]>{
   const supabase=await createServerSupabaseClient();if(!supabase)return[];
