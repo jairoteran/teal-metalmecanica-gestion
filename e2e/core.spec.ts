@@ -200,3 +200,12 @@ test("mantiene las cuentas de la casa separadas del taller",async({page})=>{
   await dialog.getByRole("button",{name:"Guardar pago de la casa"}).click();
   await expect(dialog).toBeHidden();
 });
+
+test("muestra los listados como tarjetas sin desplazamiento horizontal en móvil",async({page})=>{
+  test.skip((page.viewportSize()?.width??0)>=768,"Comprobación exclusiva del diseño móvil");
+  for(const route of ["/clientes","/panel","/reportes","/casa"]){
+    await page.goto(route);
+    await expect(page.locator("table:visible")).toHaveCount(0);
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
+  }
+});

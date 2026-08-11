@@ -18,19 +18,21 @@ export default async function LoginPage({
 
   return (
     <main className="grid min-h-screen lg:grid-cols-2">
-      <section className="hidden bg-[#06141B] p-12 text-[#CCD0CF] lg:flex lg:flex-col lg:justify-between">
-        <Image
-          src="/brand/teal-logo.png"
-          alt="Logo de TEAL Metalmecanica"
-          width={474}
-          height={562}
-          priority
-          className="h-auto w-44 brightness-0 invert"
-        />
+      <section className="hidden bg-[#06141B] p-12 text-[#CCD0CF] lg:grid lg:grid-rows-[1fr_auto_1fr]">
+        <div className="flex items-center justify-center">
+          <Image
+            src="/brand/teal-logo.png"
+            alt="Logo de TEAL Metalmecanica"
+            width={474}
+            height={562}
+            priority
+            className="h-auto w-64 brightness-0 invert xl:w-72"
+          />
+        </div>
         <blockquote className="max-w-lg text-3xl font-extrabold leading-tight">
           “Cada trabajo, pago, gasto y fecha en su lugar.”
         </blockquote>
-        <small className="text-white/50">
+        <small className="self-end text-white/50">
           Administración segura para la metalmecánica familiar
         </small>
       </section>
