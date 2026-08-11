@@ -12,8 +12,9 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   }
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data } = await supabase.from("profiles").select("full_name, role").eq("id", user.id).single();
-  return { id: user.id, name: data?.full_name ?? user.email ?? "Usuario", role: data?.role === "operator" ? "operator" : "admin" };
+  const { data } = await supabase.from("profiles").select("full_name, role, active").eq("id", user.id).maybeSingle();
+  if (!data?.active) return null;
+  return { id: user.id, name: data.full_name ?? user.email ?? "Usuario", role: data.role === "admin" ? "admin" : "operator" };
 }
 
 export async function requireUser(role?: AppRole) {

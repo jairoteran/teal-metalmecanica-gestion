@@ -1,5 +1,22 @@
 import { test, expect } from "@playwright/test";
 
+test("mantiene protegida la pantalla de acceso",async({page})=>{
+  await page.goto("/iniciar-sesion");
+  await expect(page).toHaveURL(/\/panel$/);
+});
+
+test("permite abrir la pantalla para crear una nueva contraseña",async({page})=>{
+  await page.goto("/actualizar-clave");
+  await expect(page.getByRole("heading",{name:"Crear nueva contraseña"})).toBeVisible();
+});
+
+test("muestra la activación de huella o Face ID",async({page})=>{
+  await page.goto("/configuracion");
+  const biometricHeading=page.getByRole("heading",{name:"Huella o Face ID"});
+  if((page.viewportSize()?.width??0)<768)await expect(biometricHeading).toBeVisible();
+  else await expect(biometricHeading).toBeHidden();
+});
+
 test("analiza automáticamente el control financiero y muestra recomendaciones",async({page})=>{
   await page.route("**/api/insights",route=>route.fulfill({json:{summary:"Los anticipos cubren los gastos actuales.",source:"ai",insights:[{level:"attention",title:"Falta un comprobante",detail:"Sube la foto del gasto de materiales."}]}}));
   await page.goto("/panel");

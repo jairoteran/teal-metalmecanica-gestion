@@ -42,6 +42,17 @@ npm run build
 
 La aplicación opera con la sesión del usuario y las políticas RLS de Supabase; no necesita la clave secreta `service_role`.
 
+## Inicio de sesión, huella y Face ID
+
+- En computadora, el acceso usa un nombre de usuario y una contraseña. El correo asociado a `Margarita68` se configura de forma privada mediante `ADMIN_LOGIN_EMAIL`; la persona solo necesita escribir su usuario.
+- Supabase mantiene la sesión guardada y la renueva automáticamente.
+- La aplicación también admite passkeys para entrar con huella, Face ID, PIN o el bloqueo seguro del dispositivo. Supabase considera esta API experimental actualmente.
+- En **Supabase > Authentication > Passkeys** activa Passkeys y configura `TEAL Metalmecanica` como nombre visible.
+- Configura como Relying Party ID el dominio final sin `https://` ni rutas, y agrega el origen completo con `https://`. Elige el dominio definitivo antes de registrar dispositivos: cambiarlo invalida las passkeys anteriores.
+- Para probar únicamente en local puede usarse `localhost` como Relying Party ID y `http://localhost:3000` como origen.
+- En teléfonos, después de habilitarlo, entra una vez con usuario y contraseña y abre **Configuración > Huella o Face ID > Activar**.
+- La aplicación y Supabase no reciben la huella ni el rostro. El dispositivo conserva la clave privada y Supabase almacena únicamente la clave pública necesaria para verificar el acceso.
+
 ## Proformas y cuentas
 
 - Las proformas separan el precio mostrado al cliente de los costos internos. Permiten escribir el cliente al momento e incluyen fecha, dirección, líneas editables, IVA, materiales, forma de pago, firma y plantilla imprimible. El RUC y teléfono de TEAL permanecen fijos.
