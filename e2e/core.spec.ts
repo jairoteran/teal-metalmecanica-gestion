@@ -33,10 +33,14 @@ test("crea un trabajo desde el panel superpuesto",async({page})=>{
   const dialogBox=await dialog.locator("[data-overlay-panel]").boundingBox();
   const viewport=page.viewportSize();
   expect(dialogBox&&viewport&&Math.abs(dialogBox.x+dialogBox.width/2-viewport.width/2)).toBeLessThan(3);
-  await dialog.getByLabel("Cliente").selectOption({index:1});
-  await dialog.getByLabel("Nombre corto").fill("Baranda principal");
-  await dialog.getByLabel("Valor acordado (USD)").fill("450,00");
-  await dialog.getByLabel("Entrega estimada y fecha del saldo").fill("2026-08-20");
+  await dialog.getByLabel("¿Para qué cliente es?").selectOption({index:1});
+  await dialog.getByLabel("¿Qué trabajo van a hacer?").fill("Baranda principal");
+  await dialog.getByLabel("¿Cuánto va a pagar el cliente?").fill("450,00");
+  await expect(dialog.getByLabel("¿Cómo pagará el cliente?").getByRole("option",{name:"Pago total al comenzar"})).toHaveCount(1);
+  await dialog.getByLabel("¿Cómo pagará el cliente?").selectOption("100");
+  await expect(dialog.getByText("Pago total a registrar")).toBeVisible();
+  await expect(dialog.getByText("Falta pagar al entregar")).toHaveCount(0);
+  await dialog.getByLabel("¿Cuándo piensas entregarlo?").fill("2026-08-20");
   await dialog.getByRole("button",{name:"Guardar trabajo"}).click();
   await expect(dialog).toBeHidden();
 });
@@ -162,8 +166,8 @@ test("lee una factura y prepara una cuenta por pagar",async({page})=>{
   const dialog=page.getByRole("dialog",{name:"Nueva cuenta por pagar"});
   await dialog.getByLabel("Seleccionar comprobante para lectura automática").setInputFiles({name:"factura.jpg",mimeType:"image/jpeg",buffer:Buffer.from("imagen-demo")});
   await expect(dialog.getByLabel("Proveedor")).toHaveValue("Aceros del Pacífico");
-  await expect(dialog.getByLabel("Valor (USD)")).toHaveValue("87,50");
-  await dialog.getByLabel("Trabajo obligatorio").selectOption({index:1});
+  await expect(dialog.getByLabel("¿Cuánto hay que pagar?")).toHaveValue("87,50");
+  await dialog.getByLabel("¿De qué trabajo es?").selectOption({index:1});
   await dialog.getByRole("button",{name:"Guardar cuenta por pagar"}).click();
   await expect(dialog).toBeHidden();
 });
@@ -172,16 +176,17 @@ test("programa un cobro pendiente para un trabajo",async({page})=>{
   await page.goto("/cuentas");
   await page.getByRole("button",{name:"Nuevo cobro"}).click();
   const dialog=page.getByRole("dialog",{name:"Nuevo cobro pendiente"});
-  await dialog.getByLabel("Trabajo obligatorio").selectOption({index:1});
-  await dialog.getByLabel("Descripción").fill("Saldo contra entrega");
-  await dialog.getByLabel("Valor (USD)").fill("250,00");
+  await expect(dialog.getByLabel("Fecha de vencimiento")).toHaveCount(0);
+  await dialog.getByLabel("¿De qué trabajo es?").selectOption({index:1});
+  await dialog.getByLabel("¿Qué falta cobrar?").fill("Saldo contra entrega");
+  await dialog.getByLabel("¿Cuánto falta cobrar?").fill("250,00");
   await dialog.getByRole("button",{name:"Guardar cobro pendiente"}).click();
   await expect(dialog).toBeHidden();
 });
 
 test("al saldar una cuenta solicita fecha y forma de pago",async({page})=>{
   await page.goto("/cuentas");
-  await page.getByRole("button",{name:"Registrar pago y saldar"}).first().click();
+  await page.getByRole("button",{name:"Registrar dinero recibido"}).first().click();
   const dialog=page.getByRole("dialog",{name:"Registrar pago"});
   await expect(dialog.getByText(/Se registrará un ingreso/)).toBeVisible();
   await dialog.getByRole("button",{name:"Confirmar pago"}).click();

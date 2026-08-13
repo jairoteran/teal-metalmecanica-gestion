@@ -11,7 +11,7 @@ const missingBusinessTables=(error:{code?:string}|null)=>error?.code==="PGRST205
 
 const jobSchema=z.object({
   clientId:z.string().uuid(),name:z.string().trim().min(2).max(160),description:z.string().trim().max(2000),
-  agreed:z.string(),budget:z.string(),advancePercent:z.coerce.number().int().min(10).max(90),paymentMethod:z.enum(["cash","transfer","deposit","check","other"]),
+  agreed:z.string(),budget:z.string(),advancePercent:z.coerce.number().int().min(10).max(100),paymentMethod:z.enum(["cash","transfer","deposit","check","other"]),
   startDate:z.string().date(),deliveryDate:z.string().date(),
 }).refine(data=>data.deliveryDate>=data.startDate,{message:"La entrega no puede ser anterior al inicio",path:["deliveryDate"]});
 
@@ -177,9 +177,10 @@ export async function deleteQuoteAction(id:string):Promise<ActionResult>{
   if(error)return{ok:false,error:"No se pudo eliminar la proforma."};revalidatePath("/proformas");return{ok:true};
 }
 
-const accountSchema=z.object({jobId:z.string().uuid(),description:z.string().trim().min(2).max(500),reference:z.string().trim().max(100),issueDate:z.string().date(),dueDate:z.string().date(),amount:z.string()}).refine(data=>data.dueDate>=data.issueDate,{message:"El vencimiento no puede ser anterior a la emisión."});
+const accountSchema=z.object({jobId:z.string().uuid(),description:z.string().trim().min(2).max(500),reference:z.string().trim().max(100),issueDate:z.string().date(),amount:z.string()});
+const payableSchema=accountSchema.extend({dueDate:z.string().date()}).refine(data=>data.dueDate>=data.issueDate,{message:"El vencimiento no puede ser anterior a la emisión."});
 export async function createPayableAction(_previous:ActionResult,form:FormData):Promise<ActionResult>{
-  const user=await requireUser("admin"),supplier=z.string().trim().min(2).max(180).safeParse(form.get("supplierName")),parsed=accountSchema.safeParse(Object.fromEntries(form));
+  const user=await requireUser("admin"),supplier=z.string().trim().min(2).max(180).safeParse(form.get("supplierName")),parsed=payableSchema.safeParse(Object.fromEntries(form));
   if(!supplier.success||!parsed.success)return{ok:false,error:"Revisa proveedor, trabajo, fechas y valor."};
   let amount:number;try{amount=decimalToCents(parsed.data.amount)}catch{return{ok:false,error:"El valor no es válido."}}
   const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
@@ -188,10 +189,10 @@ export async function createPayableAction(_previous:ActionResult,form:FormData):
 }
 
 export async function createReceivableAction(_previous:ActionResult,form:FormData):Promise<ActionResult>{
-  const user=await requireUser("admin"),parsed=accountSchema.safeParse(Object.fromEntries(form));if(!parsed.success)return{ok:false,error:"Revisa trabajo, fechas, descripción y valor."};
+  const user=await requireUser("admin"),parsed=accountSchema.safeParse(Object.fromEntries(form));if(!parsed.success)return{ok:false,error:"Revisa el trabajo, la descripción y el valor."};
   let amount:number;try{amount=decimalToCents(parsed.data.amount)}catch{return{ok:false,error:"El valor no es válido."}}
   const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
-  const{error}=await supabase.from("receivable_schedules").insert({job_id:parsed.data.jobId,description:parsed.data.description,reference:parsed.data.reference||null,issue_date:parsed.data.issueDate,due_date:parsed.data.dueDate,amount_cents:amount,created_by:user.id,updated_by:user.id});
+  const{error}=await supabase.from("receivable_schedules").insert({job_id:parsed.data.jobId,description:parsed.data.description,reference:parsed.data.reference||null,issue_date:parsed.data.issueDate,due_date:parsed.data.issueDate,amount_cents:amount,created_by:user.id,updated_by:user.id});
   if(error)return{ok:false,error:missingBusinessTables(error)?"Falta aplicar la migración 002 en Supabase antes de guardar cobros.":"No se pudo guardar el cobro pendiente."};revalidatePath("/cuentas");return{ok:true};
 }
 
