@@ -85,18 +85,28 @@ test("muestra los trabajos extras y permite abrir su formulario",async({page})=>
 });
 
 test("ordena un relato con IA y muestra el saldo antes de guardarlo",async({page})=>{
-  await page.route("**/api/jobs/organize",route=>route.fulfill({json:{summary:"Trabajo nuevo con tres anticipos y trabajos extras.",name:"Baranda del parque",description:"Fabricación e instalación",location:"Parque central",agreedValueCents:320000,estimatedCostCents:180000,advancePercent:50,estimatedDeliveryDate:"2026-08-25",payments:[{amountCents:50000,date:"2026-08-10",paymentMethod:"cash",description:"Primer anticipo"},{amountCents:30000,date:"2026-08-11",paymentMethod:"transfer",description:"Segundo anticipo"},{amountCents:20000,date:"2026-08-12",paymentMethod:"cash",description:"Tercer anticipo"}],extras:[{amountCents:40000,date:"2026-08-13",description:"Trabajos adicionales"}],questions:[]}}));
+  await page.route("**/api/jobs/organize",route=>route.fulfill({json:{summary:"Trabajo nuevo con tres anticipos y trabajos extras.",name:"Baranda del parque",nameSuggestions:["Baranda metálica","Obra del parque"],description:"Fabricación e instalación",location:"Parque central",agreedValueCents:320000,estimatedCostCents:180000,advancePercent:50,estimatedDeliveryDate:"2026-08-25",payments:[{amountCents:50000,date:"2026-08-10",paymentMethod:"cash",description:"Primer anticipo"},{amountCents:30000,date:"2026-08-11",paymentMethod:"transfer",description:"Segundo anticipo"},{amountCents:20000,date:"2026-08-12",paymentMethod:"cash",description:"Tercer anticipo"}],extras:[{amountCents:40000,date:"2026-08-13",description:"Trabajos adicionales"}],questions:[]}}));
   await page.goto("/trabajos");
   await page.getByRole("button",{name:"Crear trabajo con IA"}).click();
   const dialog=page.getByRole("dialog",{name:"Crear trabajo con IA"});
   await dialog.getByLabel("¿Para qué cliente es?").selectOption({index:1});
   await dialog.getByLabel("Describe el trabajo").fill("El precio fue 3200, recibí tres anticipos y hubo trabajos adicionales por 400 dólares.");
   await dialog.getByRole("button",{name:"Preparar trabajo"}).click();
-  await expect(dialog.getByText("Baranda del parque")).toBeVisible();
+  await expect(dialog.getByLabel("Nombre corto del trabajo")).toHaveValue("Baranda del parque");
+  await dialog.getByRole("button",{name:"Baranda metálica"}).click();
+  await expect(dialog.getByLabel("Nombre corto del trabajo")).toHaveValue("Baranda metálica");
   await expect(dialog.getByRole("heading",{name:"Pagos ya recibidos (3)"})).toBeVisible();
   await expect(dialog.getByText("Trabajos adicionales")).toBeVisible();
   await expect(dialog.getByText("$2.600,00")).toBeVisible();
   await expect(dialog.getByRole("button",{name:"Confirmar y crear trabajo"})).toBeEnabled();
+});
+
+test("descarga el resumen del trabajo para el cliente en PDF",async({page})=>{
+  await page.goto("/trabajos/00000001-0000-4000-8000-000000000000");
+  const downloadPromise=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Descargar PDF"}).click();
+  const download=await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^Resumen-.*\.pdf$/);
 });
 
 test("crea, modifica y elimina clientes desde ventanas superpuestas",async({page})=>{

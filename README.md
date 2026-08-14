@@ -14,6 +14,7 @@ It helps keep track of:
 - Receipts and payment images
 - Household income and expenses
 - Simple financial reports
+- Professional client PDF summaries for each job
 
 ## What you need
 

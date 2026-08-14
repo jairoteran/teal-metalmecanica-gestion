@@ -15,6 +15,7 @@ export const organizedExtraSchema=z.object({
 export const organizedNewJobSchema=z.object({
   summary:z.string().trim().min(2).max(500),
   name:z.string().trim().min(2).max(160).nullable(),
+  nameSuggestions:z.array(z.string().trim().min(2).max(160)).max(3),
   description:z.string().trim().max(2000).nullable(),
   location:z.string().trim().max(300).nullable(),
   agreedValueCents:z.number().int().positive().nullable(),
