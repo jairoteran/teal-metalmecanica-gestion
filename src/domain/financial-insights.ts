@@ -24,10 +24,10 @@ export function buildLocalInsights(jobs:InsightJob[],movements:InsightMovement[]
   const overdue=active.filter(job=>job.due&&job.due<today&&job.agreedCents>job.receivedCents);
   const withoutReceipt=confirmed.filter(item=>item.type==="expense"&&!item.hasReceipt),pending=movements.filter(item=>item.status==="pending");
 
-  if(!jobs.length)insights.push({level:"attention",title:"Registra el primer trabajo",detail:"Todavía no hay trabajos para analizar. Agrega el precio, anticipo acordado y costo calculado."});
+  if(!jobs.length)insights.push({level:"attention",title:"Registra el primer trabajo",detail:"Todavía no hay trabajos para analizar. Agrega el precio, los pagos recibidos y cuánto piensas gastar."});
   if(withoutAdvance.length)insights.push({level:"warning",title:"Trabajos sin anticipo",detail:`Hay ${withoutAdvance.length} trabajo${withoutAdvance.length===1?"":"s"} en curso sin dinero recibido. Revisa si realmente deben haber comenzado.`});
-  if(withoutBudget.length)insights.push({level:"attention",title:"Faltan costos calculados",detail:`Agrega materiales y mano de obra previstos en ${withoutBudget.length} trabajo${withoutBudget.length===1?"":"s"} para poder estimar la ganancia.`});
-  if(overBudget.length)insights.push({level:"warning",title:"Se superó el costo calculado",detail:`Revisa ${overBudget.map(job=>job.name).slice(0,3).join(", ")}; ya gastaron más de lo planificado.`});
+  if(withoutBudget.length)insights.push({level:"attention",title:"Falta anotar lo que piensas gastar",detail:`Anota los materiales y otros pagos previstos en ${withoutBudget.length} trabajo${withoutBudget.length===1?"":"s"} para saber cuánto podría quedar.`});
+  if(overBudget.length)insights.push({level:"warning",title:"Se gastó más de lo esperado",detail:`Revisa ${overBudget.map(job=>job.name).slice(0,3).join(", ")}; ya salió más dinero del que pensabas gastar.`});
   if(overdue.length)insights.push({level:"warning",title:"Cobros posiblemente atrasados",detail:`Hay ${overdue.length} trabajo${overdue.length===1?"":"s"} con fecha de entrega vencida y saldo pendiente.`});
   if(spent>received)insights.push({level:"warning",title:"Salió más dinero del que entró",detail:`Los gastos superan el dinero recibido por $${((spent-received)/100).toFixed(2)}.`});
   if(withoutReceipt.length)insights.push({level:"attention",title:"Faltan comprobantes",detail:`Hay ${withoutReceipt.length} gasto${withoutReceipt.length===1?"":"s"} confirmado${withoutReceipt.length===1?"":"s"} sin foto o comprobante.`});
