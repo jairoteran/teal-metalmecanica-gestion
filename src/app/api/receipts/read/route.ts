@@ -14,7 +14,7 @@ export async function POST(request:Request){
     const user=await getCurrentUser();if(!user)return NextResponse.json({error:"No autorizado",requestId},{status:401});
     const form=await request.formData(),file=form.get("receipt");
     if(!(file instanceof File)||!allowed.has(file.type)||file.size===0||file.size>10*1024*1024)return NextResponse.json({error:"Selecciona una imagen JPG, PNG o WebP de menos de 10 MB.",requestId},{status:400});
-    if(!process.env.GEMINI_API_KEY)return NextResponse.json({error:"El lector automático aún no está configurado.",requestId},{status:503});
+    if(!process.env.GEMINI_API_KEY&&!process.env.GROQ_API_KEY)return NextResponse.json({error:"El lector automático aún no está configurado.",requestId},{status:503});
     const base64=Buffer.from(await file.arrayBuffer()).toString("base64"),controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30_000);
     try{
       const reading=receiptReadingSchema.parse(await generateGeminiJson({systemPrompt:prompt,userText:`Fecha actual en Ecuador: ${new Intl.DateTimeFormat("en-CA",{timeZone:"America/Guayaquil"}).format(new Date())}`,images:[{mimeType:file.type,data:base64}],temperature:0,maxOutputTokens:700,signal:controller.signal}));

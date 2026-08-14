@@ -55,9 +55,10 @@ NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_publishable_key
 ADMIN_LOGIN_EMAIL=your_admin_email
 GEMINI_API_KEY=
+GROQ_API_KEY=
 ```
 
-`GEMINI_API_KEY` is optional. Leave it empty if you do not need AI features. When configured, it can also create a new client job, including its payments and optional extra work, from a written description. The application always asks for confirmation before saving that information.
+The AI keys are optional. Gemini is the main provider and Groq is used automatically only when Gemini is temporarily unavailable or busy. AI can create a new client job, including its payments and optional extra work, from a written description. The application always asks for confirmation before saving that information.
 
 Never upload `.env.local` or secret keys to GitHub.
 
@@ -129,6 +130,7 @@ NEXT_PUBLIC_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_ANON_KEY
 ADMIN_LOGIN_EMAIL
 GEMINI_API_KEY (optional)
+GROQ_API_KEY (optional fallback)
 ```
 
 4. Deploy the project.
@@ -168,7 +170,7 @@ Run all files in `supabase/migrations` in filename order. Do not run only part o
 
 ### AI recommendations or receipt reading do not work
 
-Add a valid `GEMINI_API_KEY`. The rest of the application works without it.
+Add a valid `GEMINI_API_KEY`. You can also add `GROQ_API_KEY` as an automatic fallback when Gemini is busy. The rest of the application works without AI keys.
 
 ### Production still shows an old version
 

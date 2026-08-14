@@ -12,8 +12,8 @@ export async function POST(){
   if(!user)return NextResponse.json({error:"No autorizado",requestId},{status:401});
   const[{jobs},movements]=await Promise.all([loadJobsWorkspace(),loadMovements()]),today=todayEcuador();
   const movementFacts=movements.map(item=>({type:item.type,label:item.movementLabel,amountCents:item.amountCents,status:item.status,hasReceipt:item.receipts.length>0}));
-  const local=buildLocalInsights(jobs,movementFacts,today),key=process.env.GEMINI_API_KEY;
-  if(!key)return NextResponse.json({...local,source:"local",generatedAt:new Date().toISOString(),requestId});
+  const local=buildLocalInsights(jobs,movementFacts,today),hasAiProvider=Boolean(process.env.GEMINI_API_KEY||process.env.GROQ_API_KEY);
+  if(!hasAiProvider)return NextResponse.json({...local,source:"local",generatedAt:new Date().toISOString(),requestId});
   const expensesByCategory=new Map<string,number>();
   for(const movement of movements)if(movement.type==="expense"&&movement.status==="confirmed")expensesByCategory.set(movement.movementLabel,(expensesByCategory.get(movement.movementLabel)??0)+movement.amountCents);
   const facts={date:today,jobs:jobs.map(job=>({name:job.name,status:job.status,price:job.agreedCents/100,received:job.receivedCents/100,spent:job.spentCents/100,estimatedCost:job.budgetCents===null?null:job.budgetCents/100,balance:Math.max(job.agreedCents-job.receivedCents,0)/100,startDate:job.startDate,deliveryDate:job.due})),expensesByCategory:Object.fromEntries([...expensesByCategory].map(([name,value])=>[name,value/100])),pendingMovements:movements.filter(item=>item.status==="pending").length,confirmedExpensesWithoutReceipt:movements.filter(item=>item.type==="expense"&&item.status==="confirmed"&&!item.receipts.length).length};

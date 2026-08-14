@@ -26,7 +26,7 @@ export async function POST(request:Request){
   if(user.role!=="admin")return NextResponse.json({error:"No tienes permiso para registrar dinero.",requestId},{status:403});
   const parsed=requestSchema.safeParse(await request.json().catch(()=>null));
   if(!parsed.success)return NextResponse.json({error:"Selecciona un trabajo y escribe todos los datos.",requestId},{status:400});
-  if(!process.env.GEMINI_API_KEY)return NextResponse.json({error:"La función de IA no está configurada. Agrega GEMINI_API_KEY en Vercel.",requestId},{status:503});
+  if(!process.env.GEMINI_API_KEY&&!process.env.GROQ_API_KEY)return NextResponse.json({error:"La función de IA no está configurada. Agrega GEMINI_API_KEY o GROQ_API_KEY en Vercel.",requestId},{status:503});
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20_000);
   try{
     const context={today:todayEcuador(),selectedClient:parsed.data.client,story:parsed.data.text};
