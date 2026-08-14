@@ -193,6 +193,15 @@ export async function createMovementAction(_previous:ActionResult,form:FormData)
   revalidatePath("/panel");revalidatePath("/trabajos");revalidatePath(`/trabajos/${parsed.data.jobId}`);return{ok:true};
 }
 
+export async function reorderJobMovementsAction(jobId:string,movements:unknown):Promise<ActionResult>{
+  await requireUser("admin");const parsed=z.object({jobId:z.string().uuid(),movements:z.array(z.object({id:z.string().uuid(),type:z.enum(["income","expense"])})).max(300)}).safeParse({jobId,movements});
+  if(!parsed.success)return{ok:false,error:"No se pudo reconocer el nuevo orden."};
+  const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
+  const{error}=await supabase.rpc("reorder_job_movements",{p_job_id:parsed.data.jobId,p_movements:parsed.data.movements});
+  if(error)return{ok:false,error:missingBusinessTables(error)||error.code==="PGRST202"||error.code==="42883"?"Falta aplicar la migración para ordenar movimientos.":"No se pudo guardar el nuevo orden."};
+  revalidatePath("/trabajos");revalidatePath(`/trabajos/${parsed.data.jobId}`);return{ok:true};
+}
+
 const householdSchema=z.object({type:z.enum(["income","expense"]),category:z.string().trim().min(2).max(80),description:z.string().trim().min(2).max(300),amount:z.string(),date:z.string().date(),paymentMethod:z.enum(["cash","transfer","deposit","card","other"])});
 export async function createHouseholdTransactionAction(_previous:ActionResult,form:FormData):Promise<ActionResult>{
   const user=await requireUser(),parsed=householdSchema.safeParse(Object.fromEntries(form));

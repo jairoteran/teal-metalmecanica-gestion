@@ -7,14 +7,18 @@ import type { JobExtra, MovementRow, WorkspaceClient, WorkspaceJob } from "@/lib
 const money=(cents:number)=>new Intl.NumberFormat("es-EC",{style:"currency",currency:"USD",minimumFractionDigits:2}).format(cents/100);
 const date=(value:string|null)=>value?new Intl.DateTimeFormat("es-EC",{day:"2-digit",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(`${value.slice(0,10)}T12:00:00Z`)):"Sin fecha";
 const safeName=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-").replace(/^-|-$/g,"");
-async function logoData(){const response=await fetch("/brand/teal-logo.png");if(!response.ok)throw new Error("logo");const blob=await response.blob();return await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(blob)})}
+async function whiteLogoData(){
+  const response=await fetch("/brand/teal-logo.png");if(!response.ok)throw new Error("logo");
+  const bitmap=await createImageBitmap(await response.blob()),canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
+  const context=canvas.getContext("2d");if(!context)throw new Error("logo");context.drawImage(bitmap,0,0);context.globalCompositeOperation="source-in";context.fillStyle="#ffffff";context.fillRect(0,0,canvas.width,canvas.height);bitmap.close();return canvas.toDataURL("image/png");
+}
 
 export function JobClientPdfButton({job,client,movements,extras}:{job:WorkspaceJob;client:WorkspaceClient;movements:MovementRow[];extras:JobExtra[]}){
   const[loading,setLoading]=useState(false),incomes=movements.filter(item=>item.type==="income"&&item.status==="confirmed"),balance=Math.max(job.agreedCents-job.receivedCents,0);
   async function download(){
     if(loading)return;setLoading(true);
     try{
-      const[{jsPDF},logo]=await Promise.all([import("jspdf"),logoData()]),doc=new jsPDF({unit:"mm",format:"a4"});
+      const[{jsPDF},logo]=await Promise.all([import("jspdf"),whiteLogoData()]),doc=new jsPDF({unit:"mm",format:"a4"});
       const left=16,right=194,width=178,ink=[17,33,45] as const,muted=[74,92,106] as const,line=[204,208,207] as const,brand=[6,20,27] as const;
       let y=16;
       const ensure=(height:number)=>{if(y+height<=280)return;doc.addPage();y=18};
