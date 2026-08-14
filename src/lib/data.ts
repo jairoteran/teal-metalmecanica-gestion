@@ -8,6 +8,7 @@ export type WorkspaceJob={id:string;code:string;name:string;clientId:string;clie
 export type MovementRow={id:string;jobId:string;type:"income"|"expense";movementLabel:string;description:string;jobName:string;clientName:string;amountCents:number;date:string;status:"pending"|"confirmed"|"voided";paymentMethod:string;receipts:ReceiptSummary[]};
 export type BudgetItem={id:string;description:string;quantity:number;unit:string;unitPriceCents:number;totalCents:number;createdAt:string};
 export type JobExtra={id:string;jobId:string;description:string;amountCents:number;date:string;createdAt:string};
+export type JobLabor={id:string;jobId:string;workerName:string;description:string;amountCents:number;agreedOn:string;status:"pending"|"paid";paidOn:string|null;paymentMethod:string|null;expenseId:string|null};
 type QuoteItem={id:string;description:string;quantity:number;unit:string;unitPriceCents:number;totalCents:number};
 export type QuoteRow={id:string;number:string;clientId:string|null;clientName:string;jobId:string|null;jobName:string|null;title:string;issueDate:string;status:"draft"|"sent"|"approved"|"rejected"|"expired";companyName:string;qualification:string;companyAddress:string;materials:string;paymentTerms:string;closingText:string;signerName:string;taxPercent:number;subtotalCents:number;taxCents:number;totalCents:number;items:QuoteItem[]};
 export type AccountRow={id:string;kind:"payable"|"receivable";jobId:string;jobName:string;clientName:string;supplierName:string;description:string;reference:string;issueDate:string;dueDate:string;amountCents:number;paidCents:number;status:"pending"|"partial"|"paid"|"cancelled"};
@@ -65,6 +66,14 @@ export async function loadJobBudgetItems(jobId:string):Promise<BudgetItem[]>{
   const{data,error}=await supabase.from("job_budget_items").select("id,description,quantity,unit,unit_price_cents,created_at").eq("job_id",jobId).order("created_at");
   if(error)return[];
   return(data??[]).map(row=>{const quantity=Number(row.quantity),unitPriceCents=Number(row.unit_price_cents);return{id:row.id,description:row.description,quantity,unit:row.unit,unitPriceCents,totalCents:Math.round(quantity*unitPriceCents),createdAt:row.created_at}});
+}
+
+export async function loadJobLabor(jobId:string):Promise<JobLabor[]>{
+  const supabase=await createServerSupabaseClient();
+  if(!supabase)return[];
+  const{data,error}=await supabase.from("job_labor").select("id,job_id,worker_name,work_description,agreed_amount_cents,agreed_on,status,paid_on,payment_method,expense_id").eq("job_id",jobId).order("agreed_on").order("created_at");
+  if(error)return[];
+  return(data??[]).map(row=>({id:row.id,jobId:row.job_id,workerName:row.worker_name,description:row.work_description??"",amountCents:Number(row.agreed_amount_cents),agreedOn:row.agreed_on,status:row.status as "pending"|"paid",paidOn:row.paid_on,paymentMethod:row.payment_method,expenseId:row.expense_id}));
 }
 
 export async function loadMovements():Promise<MovementRow[]>{

@@ -129,6 +129,36 @@ export async function deleteJobExtraAction(jobId:string,extraId:string):Promise<
   refreshJobPages(parsed.data.jobId);return{ok:true};
 }
 
+const jobLaborSchema=z.object({jobId:z.string().uuid(),workerName:z.string().trim().min(2).max(160),description:z.string().trim().max(300),amount:z.string(),agreedOn:z.string().date(),paid:z.string().optional(),paidOn:z.string().optional(),paymentMethod:z.enum(["cash","transfer","deposit","check","other"])});
+export async function createJobLaborAction(_previous:ActionResult,form:FormData):Promise<ActionResult>{
+  await requireUser("admin");const parsed=jobLaborSchema.safeParse(Object.fromEntries(form));
+  if(!parsed.success)return{ok:false,error:"Escribe el trabajador, cuánto cobra y la fecha."};
+  let amountCents:number;try{amountCents=decimalToCents(parsed.data.amount)}catch{return{ok:false,error:"El valor de la mano de obra no es válido."}}if(amountCents<=0)return{ok:false,error:"El valor debe ser mayor que cero."};
+  const paid=parsed.data.paid==="yes";if(paid&&!parsed.data.paidOn)return{ok:false,error:"Selecciona la fecha en que se pagó."};
+  const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
+  const{error}=await supabase.rpc("add_job_labor",{p_job_id:parsed.data.jobId,p_worker_name:parsed.data.workerName,p_work_description:parsed.data.description,p_amount_cents:amountCents,p_agreed_on:parsed.data.agreedOn,p_paid:paid,p_paid_on:paid?parsed.data.paidOn:null,p_payment_method:paid?parsed.data.paymentMethod:null});
+  if(error)return{ok:false,error:missingBusinessTables(error)||error.code==="PGRST202"||error.code==="42883"?"Falta aplicar la migración de mano de obra en Supabase.":"No se pudo guardar al trabajador."};
+  refreshJobPages(parsed.data.jobId);return{ok:true};
+}
+
+export async function payJobLaborAction(_previous:ActionResult,form:FormData):Promise<ActionResult>{
+  await requireUser("admin");const parsed=z.object({jobId:z.string().uuid(),laborId:z.string().uuid(),paidOn:z.string().date(),paymentMethod:z.enum(["cash","transfer","deposit","check","other"])}).safeParse(Object.fromEntries(form));
+  if(!parsed.success)return{ok:false,error:"Revisa la fecha y la forma de pago."};
+  const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
+  const{error}=await supabase.rpc("pay_job_labor",{p_job_id:parsed.data.jobId,p_labor_id:parsed.data.laborId,p_paid_on:parsed.data.paidOn,p_payment_method:parsed.data.paymentMethod});
+  if(error)return{ok:false,error:missingBusinessTables(error)||error.code==="PGRST202"||error.code==="42883"?"Falta aplicar la migración de mano de obra en Supabase.":"No se pudo registrar el pago."};
+  refreshJobPages(parsed.data.jobId);return{ok:true};
+}
+
+export async function deletePendingJobLaborAction(jobId:string,laborId:string):Promise<ActionResult>{
+  await requireUser("admin");const parsed=z.object({jobId:z.string().uuid(),laborId:z.string().uuid()}).safeParse({jobId,laborId});
+  if(!parsed.success)return{ok:false,error:"Trabajador inválido."};
+  const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
+  const{error}=await supabase.rpc("delete_pending_job_labor",{p_job_id:parsed.data.jobId,p_labor_id:parsed.data.laborId});
+  if(error)return{ok:false,error:"Solo se puede eliminar un pago pendiente."};
+  refreshJobPages(parsed.data.jobId);return{ok:true};
+}
+
 export async function createOrganizedJobAction(clientId:string,input:unknown):Promise<ActionResult>{
   await requireUser("admin");
   const parsed=z.object({clientId:z.string().uuid(),story:organizedNewJobSchema}).safeParse({clientId,story:input});
