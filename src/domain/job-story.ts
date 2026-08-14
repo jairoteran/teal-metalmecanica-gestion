@@ -12,13 +12,18 @@ export const organizedExtraSchema=z.object({
   date:z.string().date(),
   description:z.string().trim().min(2).max(300),
 });
-export const organizedJobStorySchema=z.object({
+export const organizedNewJobSchema=z.object({
   summary:z.string().trim().min(2).max(500),
-  statedAgreedCents:z.number().int().nonnegative().nullable(),
+  name:z.string().trim().min(2).max(160).nullable(),
+  description:z.string().trim().max(2000).nullable(),
+  location:z.string().trim().max(300).nullable(),
+  agreedValueCents:z.number().int().positive().nullable(),
+  estimatedCostCents:z.number().int().nonnegative().nullable(),
+  advancePercent:z.number().int().min(10).max(100).nullable(),
+  estimatedDeliveryDate:z.string().date().nullable(),
   payments:z.array(organizedPaymentSchema).max(20),
   extras:z.array(organizedExtraSchema).max(20),
   questions:z.array(z.string().trim().min(2).max(300)).max(5),
-}).refine(value=>value.payments.length>0||value.extras.length>0||value.questions.length>0,{message:"No se encontraron datos para registrar."});
+});
 
-export type OrganizedJobStory=z.infer<typeof organizedJobStorySchema>;
-
+export type OrganizedNewJob=z.infer<typeof organizedNewJobSchema>;

@@ -56,7 +56,7 @@ ADMIN_LOGIN_EMAIL=your_admin_email
 GEMINI_API_KEY=
 ```
 
-`GEMINI_API_KEY` is optional. Leave it empty if you do not need AI features. When configured, it can also organize several payments and extra jobs from a written description. The application always asks for confirmation before saving that information.
+`GEMINI_API_KEY` is optional. Leave it empty if you do not need AI features. When configured, it can also create a new client job, including its payments and optional extra work, from a written description. The application always asks for confirmation before saving that information.
 
 Never upload `.env.local` or secret keys to GitHub.
 
