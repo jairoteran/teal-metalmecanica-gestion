@@ -84,6 +84,20 @@ test("muestra los trabajos extras y permite abrir su formulario",async({page})=>
   await expect(extraDialog.getByText(/no cuenta como dinero recibido/i)).toBeVisible();
 });
 
+test("ordena un relato con IA y muestra el saldo antes de guardarlo",async({page})=>{
+  await page.route("**/api/jobs/organize",route=>route.fulfill({json:{summary:"Se encontraron tres anticipos y trabajos extras.",statedAgreedCents:320000,payments:[{amountCents:50000,date:"2026-08-10",paymentMethod:"cash",description:"Primer anticipo"},{amountCents:30000,date:"2026-08-11",paymentMethod:"transfer",description:"Segundo anticipo"},{amountCents:20000,date:"2026-08-12",paymentMethod:"cash",description:"Tercer anticipo"}],extras:[{amountCents:40000,date:"2026-08-13",description:"Trabajos adicionales"}],questions:[]}}));
+  await page.goto("/trabajos");
+  await page.getByRole("button",{name:"Registrar texto con IA"}).click();
+  const dialog=page.getByRole("dialog",{name:"Ordenar y registrar con IA"});
+  await dialog.getByLabel("¿De qué trabajo estás hablando?").selectOption("00000001-0000-4000-8000-000000000000");
+  await dialog.getByLabel("Cuéntanos qué pasó").fill("El precio fue 3200, recibí tres anticipos y hubo trabajos adicionales por 400 dólares.");
+  await dialog.getByRole("button",{name:"Ordenar la información"}).click();
+  await expect(dialog.getByRole("heading",{name:"Pagos que se agregarán (3)"})).toBeVisible();
+  await expect(dialog.getByText("Trabajos adicionales")).toBeVisible();
+  await expect(dialog.getByText("$1.000,00")).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Confirmar y guardar"})).toBeEnabled();
+});
+
 test("crea, modifica y elimina clientes desde ventanas superpuestas",async({page})=>{
   await page.goto("/clientes");
   await page.getByRole("button",{name:"Nuevo cliente"}).click();

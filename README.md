@@ -22,7 +22,7 @@ Before installing the application, prepare:
 - [Node.js 22](https://nodejs.org/)
 - A [Supabase](https://supabase.com/) project
 - A [Vercel](https://vercel.com/) account if you want to publish it online
-- A Groq API key only if you want automatic receipt reading and AI recommendations
+- A Groq API key only if you want automatic receipt reading, AI recommendations, and written AI-assisted registration
 
 ## Run it on your computer
 
@@ -56,7 +56,7 @@ ADMIN_LOGIN_EMAIL=your_admin_email
 GROQ_API_KEY=
 ```
 
-`GROQ_API_KEY` is optional. Leave it empty if you do not need AI features.
+`GROQ_API_KEY` is optional. Leave it empty if you do not need AI features. When configured, it can also organize several payments and extra jobs from a written description. The application always asks for confirmation before saving that information.
 
 Never upload `.env.local` or secret keys to GitHub.
 

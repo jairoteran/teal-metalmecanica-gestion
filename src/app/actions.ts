@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { decimalToCents } from "@/domain/finance";
+import { organizedJobStorySchema } from "@/domain/job-story";
 import { requireUser } from "@/lib/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { todayEcuador } from "@/lib/utils";
@@ -125,6 +126,16 @@ export async function deleteJobExtraAction(jobId:string,extraId:string):Promise<
   const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
   const{error}=await supabase.rpc("delete_job_extra",{p_job_id:parsed.data.jobId,p_extra_id:parsed.data.extraId,p_change_date:todayEcuador()});
   if(error)return{ok:false,error:"No se pudo eliminar el trabajo extra."};
+  refreshJobPages(parsed.data.jobId);return{ok:true};
+}
+
+export async function registerOrganizedJobStoryAction(jobId:string,input:unknown):Promise<ActionResult>{
+  await requireUser("admin");
+  const parsed=z.object({jobId:z.string().uuid(),story:organizedJobStorySchema}).safeParse({jobId,story:input});
+  if(!parsed.success||parsed.data.story.questions.length>0||(!parsed.data.story.payments.length&&!parsed.data.story.extras.length))return{ok:false,error:"Faltan datos por aclarar antes de guardar."};
+  const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
+  const{error}=await supabase.rpc("register_organized_job_story",{p_job_id:parsed.data.jobId,p_payments:parsed.data.story.payments,p_extras:parsed.data.story.extras,p_registered_on:todayEcuador()});
+  if(error)return{ok:false,error:missingBusinessTables(error)||error.code==="PGRST202"||error.code==="42883"?"Falta aplicar la migración del registro con IA en Supabase.":"No se pudo guardar la información ordenada."};
   refreshJobPages(parsed.data.jobId);return{ok:true};
 }
 
