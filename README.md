@@ -22,7 +22,7 @@ Before installing the application, prepare:
 - [Node.js 22](https://nodejs.org/)
 - A [Supabase](https://supabase.com/) project
 - A [Vercel](https://vercel.com/) account if you want to publish it online
-- A Groq API key only if you want automatic receipt reading, AI recommendations, and written AI-assisted registration
+- A Gemini API key only if you want automatic receipt reading, AI recommendations, and written AI-assisted registration
 
 ## Run it on your computer
 
@@ -53,10 +53,10 @@ Open `.env.local` and add your own values:
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_publishable_key
 ADMIN_LOGIN_EMAIL=your_admin_email
-GROQ_API_KEY=
+GEMINI_API_KEY=
 ```
 
-`GROQ_API_KEY` is optional. Leave it empty if you do not need AI features. When configured, it can also organize several payments and extra jobs from a written description. The application always asks for confirmation before saving that information.
+`GEMINI_API_KEY` is optional. Leave it empty if you do not need AI features. When configured, it can also organize several payments and extra jobs from a written description. The application always asks for confirmation before saving that information.
 
 Never upload `.env.local` or secret keys to GitHub.
 
@@ -127,7 +127,7 @@ Use the **Home** section only for personal household income and expenses. Househ
 NEXT_PUBLIC_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_ANON_KEY
 ADMIN_LOGIN_EMAIL
-GROQ_API_KEY (optional)
+GEMINI_API_KEY (optional)
 ```
 
 4. Deploy the project.
@@ -167,7 +167,7 @@ Run all files in `supabase/migrations` in filename order. Do not run only part o
 
 ### AI recommendations or receipt reading do not work
 
-Add a valid `GROQ_API_KEY`. The rest of the application works without it.
+Add a valid `GEMINI_API_KEY`. The rest of the application works without it.
 
 ### Production still shows an old version
 

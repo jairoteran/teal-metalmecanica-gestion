@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { organizedJobStorySchema } from "@/domain/job-story";
 import { todayEcuador } from "@/lib/utils";
+import { generateGeminiJson } from "@/lib/gemini";
 
 const requestSchema=z.object({
   text:z.string().trim().min(10).max(4000),
@@ -17,20 +18,14 @@ export async function POST(request:Request){
   if(user.role!=="admin")return NextResponse.json({error:"No tienes permiso para registrar dinero.",requestId},{status:403});
   const parsed=requestSchema.safeParse(await request.json().catch(()=>null));
   if(!parsed.success)return NextResponse.json({error:"Selecciona un trabajo y escribe todos los datos.",requestId},{status:400});
-  const key=process.env.GROQ_API_KEY;
-  if(!key)return NextResponse.json({error:"La función de IA no está configurada. Agrega GROQ_API_KEY en Vercel.",requestId},{status:503});
+  if(!process.env.GEMINI_API_KEY)return NextResponse.json({error:"La función de IA no está configurada. Agrega GEMINI_API_KEY en Vercel.",requestId},{status:503});
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20_000);
   try{
     const context={today:todayEcuador(),selectedJob:parsed.data.job,story:parsed.data.text};
-    const response=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",signal:controller.signal,headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model:"openai/gpt-oss-20b",response_format:{type:"json_object"},reasoning_effort:"low",temperature:0,max_completion_tokens:1200,messages:[{role:"system",content:systemPrompt},{role:"user",content:JSON.stringify(context)}]})});
-    if(!response.ok)throw new Error(`GROQ_JOB_STORY_${response.status}`);
-    const body=await response.json() as{choices?:Array<{message?:{content?:string}}>},content=body.choices?.[0]?.message?.content;
-    if(!content)throw new Error("GROQ_JOB_STORY_EMPTY");
-    const organized=organizedJobStorySchema.parse(JSON.parse(content));
+    const organized=organizedJobStorySchema.parse(await generateGeminiJson({systemPrompt,userText:JSON.stringify(context),temperature:0,maxOutputTokens:1200,signal:controller.signal}));
     return NextResponse.json({...organized,requestId});
   }catch(error){
     console.error("[jobs/organize]",{requestId,code:error instanceof Error?error.message:"UNKNOWN"});
     return NextResponse.json({error:"No se pudo ordenar el texto. Revisa los datos e inténtalo nuevamente.",requestId},{status:502});
   }finally{clearTimeout(timeout)}
 }
-

@@ -5,9 +5,9 @@ vi.mock("@/lib/auth",()=>({getCurrentUser:vi.fn().mockResolvedValue({id:"0000000
 import { POST } from "@/app/api/jobs/organize/route";
 
 describe("registro de trabajos escrito con IA",()=>{
-  beforeEach(()=>{process.env.GROQ_API_KEY="test-key";vi.restoreAllMocks()});
+  beforeEach(()=>{process.env.GEMINI_API_KEY="test-key";vi.restoreAllMocks()});
   it("ordena varios anticipos y el total de los trabajos extras",async()=>{
-    vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({choices:[{message:{content:JSON.stringify({summary:"Tres anticipos y trabajos extras.",statedAgreedCents:752000,payments:[{amountCents:350000,date:"2026-08-01",paymentMethod:"cash",description:"Primer anticipo"},{amountCents:160000,date:"2026-08-05",paymentMethod:"transfer",description:"Segundo anticipo"},{amountCents:110000,date:"2026-08-10",paymentMethod:"cash",description:"Tercer anticipo"}],extras:[{amountCents:40000,date:"2026-08-12",description:"Dos trabajos extras en el parque"}],questions:[]})}}]})));
+    vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({candidates:[{content:{parts:[{text:JSON.stringify({summary:"Tres anticipos y trabajos extras.",statedAgreedCents:752000,payments:[{amountCents:350000,date:"2026-08-01",paymentMethod:"cash",description:"Primer anticipo"},{amountCents:160000,date:"2026-08-05",paymentMethod:"transfer",description:"Segundo anticipo"},{amountCents:110000,date:"2026-08-10",paymentMethod:"cash",description:"Tercer anticipo"}],extras:[{amountCents:40000,date:"2026-08-12",description:"Dos trabajos extras en el parque"}],questions:[]})}]}}]})));
     const request=new Request("http://localhost/api/jobs/organize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:"El trabajo fue acordado en 7520. Recibimos tres anticipos y se hicieron dos trabajos extras por 400 en total.",job:{id:"00000001-0000-4000-8000-000000000000",name:"Trabajo del parque",clientName:"Cliente",baseAgreedCents:752000}})});
     const response=await POST(request),body=await response.json();
     expect(response.status).toBe(200);
@@ -16,4 +16,3 @@ describe("registro de trabajos escrito con IA",()=>{
     expect(752000+40000-620000).toBe(172000);
   });
 });
-
