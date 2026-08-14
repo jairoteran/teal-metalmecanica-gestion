@@ -14,13 +14,10 @@ export const organizedExtraSchema=z.object({
 });
 export const organizedWorkerSchema=z.object({
   workerName:z.string().trim().min(2).max(160),
-  description:z.string().trim().max(300),
-  amountCents:z.number().int().positive(),
-  agreedOn:z.string().date(),
+  dailyRateCents:z.number().int().positive(),
+  daysWorked:z.number().positive().max(366),
   paid:z.boolean(),
-  paidOn:z.string().date().nullable(),
-  paymentMethod:paymentMethodSchema.nullable(),
-}).superRefine((worker,context)=>{if(worker.paid&&(!worker.paidOn||!worker.paymentMethod))context.addIssue({code:"custom",message:"El pago del trabajador necesita fecha y forma de pago."});if(!worker.paid&&(worker.paidOn||worker.paymentMethod))context.addIssue({code:"custom",message:"Un pago pendiente no debe tener datos de pago."})});
+});
 export const organizedNewJobSchema=z.object({
   summary:z.string().trim().min(2).max(500),
   name:z.string().trim().min(2).max(160).nullable(),

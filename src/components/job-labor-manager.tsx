@@ -13,16 +13,13 @@ const methods:Record<string,string>={cash:"Efectivo",transfer:"Transferencia",de
 function LaborForm({jobId,onDone,onClose}:{jobId:string;onDone:()=>void;onClose:()=>void}){
   const[state,action,pending]=useActionState(createJobLaborAction,{ok:false}),[alreadyPaid,setAlreadyPaid]=useState(false);
   useEffect(()=>{if(state.ok)onDone()},[state.ok,onDone]);
-  return <OverlayPanel title="Agregar trabajador" description="Anota cuánto cobra esta persona por este trabajo." onClose={onClose}>
+  return <OverlayPanel title="Agregar trabajador" description="Anota cuánto gana por día y los días que realmente trabajó." onClose={onClose}>
     <form action={action} className="grid gap-4 sm:grid-cols-2">
       <input type="hidden" name="jobId" value={jobId}/>
       <label><span className="label mb-1 block">Nombre del trabajador</span><input className="field" name="workerName" required minLength={2}/></label>
-      <label><span className="label mb-1 block">¿Cuánto cobra? (USD)</span><input className="field" name="amount" required inputMode="decimal" placeholder="0,00"/></label>
-      <label className="sm:col-span-2"><span className="label mb-1 block">¿Qué trabajo realizará? (opcional)</span><input className="field" name="description" placeholder="Ej. Soldadura, pintura o instalación"/></label>
-      <label><span className="label mb-1 block">Fecha del acuerdo</span><input className="field" name="agreedOn" type="date" required defaultValue={todayEcuador()}/></label>
+      <label><span className="label mb-1 block">Cuánto gana por día (USD)</span><input className="field" name="dailyRate" required inputMode="decimal" placeholder="0,00"/></label>
+      <label><span className="label mb-1 block">Cuántos días trabajó</span><input className="field" name="daysWorked" required inputMode="decimal" placeholder="0"/></label>
       <label className="flex items-center gap-3 rounded-xl border border-[var(--line)] p-3"><input type="checkbox" name="paid" value="yes" checked={alreadyPaid} onChange={event=>setAlreadyPaid(event.target.checked)}/><span><b className="block">Ya se le pagó</b><small className="text-[var(--muted)]">Marcarlo como gasto real</small></span></label>
-      {alreadyPaid&&<><label><span className="label mb-1 block">Fecha del pago</span><input className="field" name="paidOn" type="date" required defaultValue={todayEcuador()}/></label><label><span className="label mb-1 block">Forma de pago</span><select className="field" name="paymentMethod" defaultValue="cash"><option value="cash">Efectivo</option><option value="transfer">Transferencia</option><option value="deposit">Depósito</option><option value="check">Cheque</option><option value="other">Otro</option></select></label></>}
-      {!alreadyPaid&&<input type="hidden" name="paymentMethod" value="cash"/>}
       <p className="rounded-xl bg-[var(--surface-muted)] p-3 text-xs text-[var(--muted)] sm:col-span-2">Si todavía no le pagas, quedará como pendiente y no aumentará los gastos del trabajo.</p>
       {state.error&&<p role="alert" className="rounded-xl bg-[var(--surface-muted)] p-3 text-sm font-bold sm:col-span-2">{state.error}</p>}
       <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" className="btn-secondary" onClick={onClose}>Cancelar</button><button className="btn-primary" disabled={pending}>{pending?"Guardando…":"Guardar trabajador"}</button></div>

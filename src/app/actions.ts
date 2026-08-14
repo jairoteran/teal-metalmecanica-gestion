@@ -129,14 +129,14 @@ export async function deleteJobExtraAction(jobId:string,extraId:string):Promise<
   refreshJobPages(parsed.data.jobId);return{ok:true};
 }
 
-const jobLaborSchema=z.object({jobId:z.string().uuid(),workerName:z.string().trim().min(2).max(160),description:z.string().trim().max(300),amount:z.string(),agreedOn:z.string().date(),paid:z.string().optional(),paidOn:z.string().optional(),paymentMethod:z.enum(["cash","transfer","deposit","check","other"])});
+const jobLaborSchema=z.object({jobId:z.string().uuid(),workerName:z.string().trim().min(2).max(160),dailyRate:z.string(),daysWorked:z.string(),paid:z.string().optional()});
 export async function createJobLaborAction(_previous:ActionResult,form:FormData):Promise<ActionResult>{
   await requireUser("admin");const parsed=jobLaborSchema.safeParse(Object.fromEntries(form));
-  if(!parsed.success)return{ok:false,error:"Escribe el trabajador, cuánto cobra y la fecha."};
-  let amountCents:number;try{amountCents=decimalToCents(parsed.data.amount)}catch{return{ok:false,error:"El valor de la mano de obra no es válido."}}if(amountCents<=0)return{ok:false,error:"El valor debe ser mayor que cero."};
-  const paid=parsed.data.paid==="yes";if(paid&&!parsed.data.paidOn)return{ok:false,error:"Selecciona la fecha en que se pagó."};
+  if(!parsed.success)return{ok:false,error:"Escribe el trabajador, cuánto gana por día y cuántos días trabajó."};
+  let dailyRateCents:number,daysWorked:number;try{dailyRateCents=decimalToCents(parsed.data.dailyRate);daysWorked=parseQuantity(parsed.data.daysWorked)}catch{return{ok:false,error:"Revisa el pago diario y los días trabajados."}}if(dailyRateCents<=0||daysWorked>366)return{ok:false,error:"El pago diario y los días deben ser mayores que cero."};
+  const amountCents=Math.round(dailyRateCents*daysWorked),paid=parsed.data.paid==="yes",registeredOn=todayEcuador(),description=`${daysWorked} ${daysWorked===1?"día":"días"} · pago diario ${(dailyRateCents/100).toFixed(2)} USD`;
   const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
-  const{error}=await supabase.rpc("add_job_labor",{p_job_id:parsed.data.jobId,p_worker_name:parsed.data.workerName,p_work_description:parsed.data.description,p_amount_cents:amountCents,p_agreed_on:parsed.data.agreedOn,p_paid:paid,p_paid_on:paid?parsed.data.paidOn:null,p_payment_method:paid?parsed.data.paymentMethod:null});
+  const{error}=await supabase.rpc("add_job_labor",{p_job_id:parsed.data.jobId,p_worker_name:parsed.data.workerName,p_work_description:description,p_amount_cents:amountCents,p_agreed_on:registeredOn,p_paid:paid,p_paid_on:paid?registeredOn:null,p_payment_method:paid?"other":null});
   if(error)return{ok:false,error:missingBusinessTables(error)||error.code==="PGRST202"||error.code==="42883"?"Falta aplicar la migración de mano de obra en Supabase.":"No se pudo guardar al trabajador."};
   refreshJobPages(parsed.data.jobId);return{ok:true};
 }
@@ -167,7 +167,8 @@ export async function createOrganizedJobAction(clientId:string,input:unknown):Pr
   if(payments>parsed.data.story.agreedValueCents+extras)return{ok:false,error:"Los pagos no pueden superar el precio total del trabajo."};
   const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
   const code=`TRA-${new Date().getFullYear()}-${crypto.randomUUID().slice(0,4).toUpperCase()}`;
-  const{error}=await supabase.rpc("create_organized_job",{p_code:code,p_client_id:parsed.data.clientId,p_name:parsed.data.story.name,p_description:parsed.data.story.description,p_location:parsed.data.story.location,p_agreed_cents:parsed.data.story.agreedValueCents,p_budget_cents:parsed.data.story.estimatedCostCents,p_advance_percent:parsed.data.story.advancePercent,p_delivery_date:parsed.data.story.estimatedDeliveryDate,p_payments:parsed.data.story.payments,p_extras:parsed.data.story.extras,p_workers:parsed.data.story.workers,p_registered_on:todayEcuador()});
+  const registeredOn=todayEcuador(),workers=parsed.data.story.workers.map(worker=>{const totalCents=Math.round(worker.dailyRateCents*worker.daysWorked);return{workerName:worker.workerName,description:`${worker.daysWorked} ${worker.daysWorked===1?"día":"días"} · pago diario ${(worker.dailyRateCents/100).toFixed(2)} USD`,amountCents:totalCents,agreedOn:registeredOn,paid:worker.paid,paidOn:worker.paid?registeredOn:null,paymentMethod:worker.paid?"other":null}});
+  const{error}=await supabase.rpc("create_organized_job",{p_code:code,p_client_id:parsed.data.clientId,p_name:parsed.data.story.name,p_description:parsed.data.story.description,p_location:parsed.data.story.location,p_agreed_cents:parsed.data.story.agreedValueCents,p_budget_cents:parsed.data.story.estimatedCostCents,p_advance_percent:parsed.data.story.advancePercent,p_delivery_date:parsed.data.story.estimatedDeliveryDate,p_payments:parsed.data.story.payments,p_extras:parsed.data.story.extras,p_workers:workers,p_registered_on:registeredOn});
   if(error)return{ok:false,error:missingBusinessTables(error)||error.code==="PGRST202"||error.code==="42883"?"Falta aplicar la migración del registro con IA en Supabase.":"No se pudo guardar la información ordenada."};
   revalidatePath("/panel");revalidatePath("/trabajos");revalidatePath("/clientes");revalidatePath("/reportes");return{ok:true};
 }
