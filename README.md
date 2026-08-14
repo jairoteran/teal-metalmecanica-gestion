@@ -110,9 +110,10 @@ Open [http://localhost:3000](http://localhost:3000).
    - Advance payment and remaining payment on delivery
    - Full payment at the beginning
 5. Add materials or expected costs.
-6. Record every payment and expense inside the correct job.
-7. Attach receipt photos when available.
-8. Check the dashboard and reports to understand how much money was received, spent, and is still pending.
+6. Add any extra work requested by the client. Its value will increase the job total automatically.
+7. Record every advance payment, final payment, and expense inside the correct job.
+8. Attach receipt photos when available.
+9. Check the dashboard and reports to understand how much money was received, spent, and is still pending.
 
 Use the **Home** section only for personal household income and expenses. Household records stay separate from the workshop.
 

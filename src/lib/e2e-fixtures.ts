@@ -11,6 +11,9 @@ export const e2eMovements = [
   { type:"expense", description:"Transporte de materiales", amount:2000, confirmed:true },
   { type:"expense", description:"Electrodos 6011", amount:3000, confirmed:false },
 ];
+export const e2eJobExtras = [
+  { id:"60000001-0000-4000-8000-000000000000", jobId:e2eJobs[0].id, description:"Trabajo adicional", amount:40000, date:"2026-08-03" },
+];
 export const e2eClients = [
   { name:"Carlos Mena", phone:"099 000 1001" },
   { name:"José Andrade", phone:"098 000 1002" },

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { decimalToCents } from "@/domain/finance";
 import { requireUser } from "@/lib/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { todayEcuador } from "@/lib/utils";
 
 export type ActionResult={ok:boolean;error?:string};
 const missingBusinessTables=(error:{code?:string}|null)=>error?.code==="PGRST205"||error?.code==="42P01";
@@ -107,6 +108,30 @@ export async function deleteBudgetItemAction(jobId:string,itemId:string):Promise
   await refreshJobBudget(job.data,user.id);revalidatePath(`/trabajos/${job.data}`);revalidatePath("/trabajos");return{ok:true};
 }
 
+const jobExtraSchema=z.object({jobId:z.string().uuid(),description:z.string().trim().min(2).max(300),amount:z.string(),date:z.string().date()});
+export async function createJobExtraAction(_previous:ActionResult,form:FormData):Promise<ActionResult>{
+  await requireUser("admin");const parsed=jobExtraSchema.safeParse(Object.fromEntries(form));
+  if(!parsed.success)return{ok:false,error:"Escribe qué trabajo extra se hizo, su valor y la fecha."};
+  let amountCents:number;try{amountCents=decimalToCents(parsed.data.amount)}catch{return{ok:false,error:"El valor del trabajo extra no es válido."}}if(amountCents<=0)return{ok:false,error:"El valor debe ser mayor que cero."};
+  const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
+  const{error}=await supabase.rpc("add_job_extra",{p_job_id:parsed.data.jobId,p_description:parsed.data.description,p_amount_cents:amountCents,p_extra_date:parsed.data.date});
+  if(error)return{ok:false,error:missingBusinessTables(error)||error.code==="PGRST202"||error.code==="42883"?"Falta aplicar la migración de trabajos extras en Supabase.":"No se pudo guardar el trabajo extra."};
+  refreshJobPages(parsed.data.jobId);return{ok:true};
+}
+
+export async function deleteJobExtraAction(jobId:string,extraId:string):Promise<ActionResult>{
+  await requireUser("admin");const parsed=z.object({jobId:z.string().uuid(),extraId:z.string().uuid()}).safeParse({jobId,extraId});
+  if(!parsed.success)return{ok:false,error:"Trabajo extra inválido."};
+  const supabase=await createServerSupabaseClient();if(!supabase)return{ok:true};
+  const{error}=await supabase.rpc("delete_job_extra",{p_job_id:parsed.data.jobId,p_extra_id:parsed.data.extraId,p_change_date:todayEcuador()});
+  if(error)return{ok:false,error:"No se pudo eliminar el trabajo extra."};
+  refreshJobPages(parsed.data.jobId);return{ok:true};
+}
+
+function refreshJobPages(jobId:string){
+  revalidatePath("/panel");revalidatePath("/trabajos");revalidatePath(`/trabajos/${jobId}`);revalidatePath("/clientes");revalidatePath("/reportes");revalidatePath("/cuentas");
+}
+
 const movementSchema=z.object({type:z.enum(["income","expense"]),incomeKind:z.enum(["advance","installment"]).optional(),jobId:z.string().uuid(),description:z.string().trim().min(2).max(500),amount:z.string(),date:z.string().date(),paymentMethod:z.enum(["cash","transfer","deposit","check","other"]),category:z.enum(["Materiales","Mano de obra","Otros"]).optional()});
 export async function createMovementAction(_previous:ActionResult,form:FormData):Promise<ActionResult>{
   const user=await requireUser(),parsed=movementSchema.safeParse(Object.fromEntries(form));if(!parsed.success)return{ok:false,error:"Revisa trabajo, fecha, descripción y valor."};
@@ -116,6 +141,7 @@ export async function createMovementAction(_previous:ActionResult,form:FormData)
   if(parsed.data.type==="income"){
     const{error}=await supabase.from("income_transactions").insert({...common,income_type:parsed.data.incomeKind??"installment"});if(error)return{ok:false,error:"No se pudo registrar el ingreso."};
     if(confirmed&&parsed.data.incomeKind==="advance")await supabase.from("jobs").update({status:"in_progress",start_date:parsed.data.date,updated_by:user.id}).eq("id",parsed.data.jobId).is("start_date",null);
+    if(confirmed)await supabase.rpc("sync_job_receivable",{p_job_id:parsed.data.jobId,p_date:parsed.data.date});
   }else{
     const{data:category}=await supabase.from("expense_categories").select("id").eq("name",parsed.data.category||"Otros").single();if(!category)return{ok:false,error:"La categoría no existe."};
     const{error}=await supabase.from("expense_transactions").insert({...common,category_id:category.id,spent_by:user.id});if(error)return{ok:false,error:"No se pudo registrar el gasto."};

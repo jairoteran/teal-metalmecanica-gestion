@@ -73,6 +73,17 @@ test("abre el trabajo en una ventana y registra un gasto allí",async({page})=>{
   await expect(movementDialog).toBeHidden();
 });
 
+test("muestra los trabajos extras y permite abrir su formulario",async({page})=>{
+  await page.goto("/trabajos?trabajo=00000001-0000-4000-8000-000000000000");
+  const jobDialog=page.getByRole("dialog",{name:"Cubierta de patio"});
+  await expect(jobDialog.getByRole("heading",{name:"Trabajos extras"})).toBeVisible();
+  await expect(jobDialog.getByText("Trabajo adicional")).toBeVisible();
+  await jobDialog.getByRole("button",{name:"Agregar trabajo extra"}).click();
+  const extraDialog=page.getByRole("dialog",{name:"Agregar trabajo extra"});
+  await expect(extraDialog.getByLabel("¿Qué trabajo extra hicieron?")).toBeVisible();
+  await expect(extraDialog.getByText(/no cuenta como dinero recibido/i)).toBeVisible();
+});
+
 test("crea, modifica y elimina clientes desde ventanas superpuestas",async({page})=>{
   await page.goto("/clientes");
   await page.getByRole("button",{name:"Nuevo cliente"}).click();

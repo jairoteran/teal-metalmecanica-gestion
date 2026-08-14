@@ -1,12 +1,13 @@
-import { e2eClients, e2eJobs, e2eMovements } from "@/lib/e2e-fixtures";
+import { e2eClients, e2eJobExtras, e2eJobs, e2eMovements } from "@/lib/e2e-fixtures";
 import { isE2EFixtureMode } from "@/lib/runtime";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { ReceiptSummary } from "@/components/receipt-manager";
 
 export type WorkspaceClient={id:string;name:string;identification:string;phone:string;email:string;address:string;notes:string;jobCount:number;pendingCents:number;createdAt:string};
-export type WorkspaceJob={id:string;code:string;name:string;clientId:string;clientName:string;status:string;agreedCents:number;receivedCents:number;spentCents:number;budgetCents:number|null;advancePercent:number;createdAt:string;startDate:string|null;due:string|null};
+export type WorkspaceJob={id:string;code:string;name:string;clientId:string;clientName:string;status:string;baseAgreedCents:number;extraCents:number;agreedCents:number;receivedCents:number;spentCents:number;budgetCents:number|null;advancePercent:number;createdAt:string;startDate:string|null;due:string|null};
 export type MovementRow={id:string;jobId:string;type:"income"|"expense";movementLabel:string;description:string;jobName:string;clientName:string;amountCents:number;date:string;status:"pending"|"confirmed"|"voided";paymentMethod:string;receipts:ReceiptSummary[]};
 export type BudgetItem={id:string;description:string;quantity:number;unit:string;unitPriceCents:number;totalCents:number;createdAt:string};
+export type JobExtra={id:string;jobId:string;description:string;amountCents:number;date:string;createdAt:string};
 type QuoteItem={id:string;description:string;quantity:number;unit:string;unitPriceCents:number;totalCents:number};
 export type QuoteRow={id:string;number:string;clientId:string|null;clientName:string;jobId:string|null;jobName:string|null;title:string;issueDate:string;status:"draft"|"sent"|"approved"|"rejected"|"expired";companyName:string;qualification:string;companyAddress:string;materials:string;paymentTerms:string;closingText:string;signerName:string;taxPercent:number;subtotalCents:number;taxCents:number;totalCents:number;items:QuoteItem[]};
 export type AccountRow={id:string;kind:"payable"|"receivable";jobId:string;jobName:string;clientName:string;supplierName:string;description:string;reference:string;issueDate:string;dueDate:string;amountCents:number;paidCents:number;status:"pending"|"partial"|"paid"|"cancelled"};
@@ -25,27 +26,37 @@ export async function loadHouseholdTransactions():Promise<HouseholdTransaction[]
 }
 
 function e2eWorkspace(){
-  const clients:WorkspaceClient[]=e2eClients.map((client,index)=>{const jobs=e2eJobs.filter(job=>job.client===client.name);return{id:`1000000${index+1}-0000-4000-8000-000000000000`,name:client.name,identification:"",phone:client.phone,email:"",address:"",notes:"",jobCount:jobs.length,pendingCents:jobs.reduce((total,job)=>total+job.agreed-job.received,0),createdAt:`2026-0${index+5}-01`}});
-  const jobs:WorkspaceJob[]=e2eJobs.map((job,index)=>({id:job.id,code:job.code,name:job.name,clientId:clients.find(client=>client.name===job.client)?.id??"",clientName:job.client,status:job.status==="Terminado"?"Terminado":"En curso",agreedCents:job.agreed,receivedCents:job.received,spentCents:job.spent,budgetCents:job.budget,advancePercent:50,createdAt:`2026-07-${String(index+10).padStart(2,"0")}`,startDate:`2026-07-${String(index+12).padStart(2,"0")}`,due:`2026-08-${String(index+12).padStart(2,"0")}`}));
+  const clients:WorkspaceClient[]=e2eClients.map((client,index)=>{const jobs=e2eJobs.filter(job=>job.client===client.name);return{id:`1000000${index+1}-0000-4000-8000-000000000000`,name:client.name,identification:"",phone:client.phone,email:"",address:"",notes:"",jobCount:jobs.length,pendingCents:jobs.reduce((total,job)=>total+job.agreed+e2eJobExtras.filter(extra=>extra.jobId===job.id).reduce((sum,extra)=>sum+extra.amount,0)-job.received,0),createdAt:`2026-0${index+5}-01`}});
+  const jobs:WorkspaceJob[]=e2eJobs.map((job,index)=>{const extraCents=e2eJobExtras.filter(extra=>extra.jobId===job.id).reduce((sum,extra)=>sum+extra.amount,0);return{id:job.id,code:job.code,name:job.name,clientId:clients.find(client=>client.name===job.client)?.id??"",clientName:job.client,status:job.status==="Terminado"?"Terminado":"En curso",baseAgreedCents:job.agreed,extraCents,agreedCents:job.agreed+extraCents,receivedCents:job.received,spentCents:job.spent,budgetCents:job.budget,advancePercent:50,createdAt:`2026-07-${String(index+10).padStart(2,"0")}`,startDate:`2026-07-${String(index+12).padStart(2,"0")}`,due:`2026-08-${String(index+12).padStart(2,"0")}`}});
   return{clients,jobs};
 }
 
 export async function loadJobsWorkspace(){
   const supabase=await createServerSupabaseClient();if(!supabase)return isE2E?e2eWorkspace():{clients:[],jobs:[]};
-  const[{data:clientRows,error:clientError},{data:jobRows,error:jobError},{data:incomes},{data:expenses}]=await Promise.all([
+  const[{data:clientRows,error:clientError},{data:jobRows,error:jobError},{data:incomes},{data:expenses},{data:extraRows}]=await Promise.all([
     supabase.from("clients").select("id,name,identification,phone,email,address,notes,archived_at,created_at").order("name"),
     supabase.from("jobs").select("id,code,client_id,name,status,agreed_value_cents,internal_budget_cents,advance_percent,created_at,start_date,estimated_delivery_date").is("archived_at",null).order("created_at",{ascending:false}),
     supabase.from("income_transactions").select("job_id,amount_cents,income_type,transaction_date").eq("status","confirmed"),
     supabase.from("expense_transactions").select("job_id,amount_cents").eq("status","confirmed"),
+    supabase.from("job_extras").select("job_id,amount_cents"),
   ]);
   if(clientError||jobError)return{clients:[],jobs:[]};
-  const received=new Map<string,number>(),spent=new Map<string,number>(),firstPaymentDate=new Map<string,string>();
+  const received=new Map<string,number>(),spent=new Map<string,number>(),extras=new Map<string,number>(),firstPaymentDate=new Map<string,string>();
   for(const row of incomes??[]){received.set(row.job_id,(received.get(row.job_id)??0)+Number(row.amount_cents));const saved=firstPaymentDate.get(row.job_id);if(!saved||row.transaction_date<saved)firstPaymentDate.set(row.job_id,row.transaction_date)}
   for(const row of expenses??[])spent.set(row.job_id,(spent.get(row.job_id)??0)+Number(row.amount_cents));
+  for(const row of extraRows??[])extras.set(row.job_id,(extras.get(row.job_id)??0)+Number(row.amount_cents));
   const allClients=clientRows??[],clientNames=new Map(allClients.map(row=>[row.id,row.name]));
-  const jobs:WorkspaceJob[]=(jobRows??[]).map(row=>({id:row.id,code:row.code,name:row.name,clientId:row.client_id,clientName:clientNames.get(row.client_id)??"Cliente archivado",status:statuses[row.status]??"En curso",agreedCents:Number(row.agreed_value_cents),receivedCents:received.get(row.id)??0,spentCents:spent.get(row.id)??0,budgetCents:row.internal_budget_cents===null?null:Number(row.internal_budget_cents),advancePercent:Number(row.advance_percent??50),createdAt:row.created_at,startDate:row.start_date??firstPaymentDate.get(row.id)??null,due:row.estimated_delivery_date}));
+  const jobs:WorkspaceJob[]=(jobRows??[]).map(row=>{const baseAgreedCents=Number(row.agreed_value_cents),extraCents=extras.get(row.id)??0;return{id:row.id,code:row.code,name:row.name,clientId:row.client_id,clientName:clientNames.get(row.client_id)??"Cliente archivado",status:statuses[row.status]??"En curso",baseAgreedCents,extraCents,agreedCents:baseAgreedCents+extraCents,receivedCents:received.get(row.id)??0,spentCents:spent.get(row.id)??0,budgetCents:row.internal_budget_cents===null?null:Number(row.internal_budget_cents),advancePercent:Number(row.advance_percent??50),createdAt:row.created_at,startDate:row.start_date??firstPaymentDate.get(row.id)??null,due:row.estimated_delivery_date}});
   const clients:WorkspaceClient[]=allClients.filter(row=>row.archived_at===null).map(row=>{const own=jobs.filter(job=>job.clientId===row.id);return{id:row.id,name:row.name,identification:row.identification??"",phone:row.phone,email:row.email??"",address:row.address??"",notes:row.notes??"",jobCount:own.length,pendingCents:own.reduce((total,job)=>total+job.agreedCents-job.receivedCents,0),createdAt:row.created_at}});
   return{clients,jobs};
+}
+
+export async function loadJobExtras(jobId:string):Promise<JobExtra[]>{
+  const supabase=await createServerSupabaseClient();
+  if(!supabase)return isE2E?e2eJobExtras.filter(item=>item.jobId===jobId).map(item=>({id:item.id,jobId:item.jobId,description:item.description,amountCents:item.amount,date:item.date,createdAt:item.date})):[];
+  const{data,error}=await supabase.from("job_extras").select("id,job_id,description,amount_cents,extra_date,created_at").eq("job_id",jobId).order("extra_date").order("created_at");
+  if(error)return[];
+  return(data??[]).map(row=>({id:row.id,jobId:row.job_id,description:row.description,amountCents:Number(row.amount_cents),date:row.extra_date,createdAt:row.created_at}));
 }
 
 export async function loadJobBudgetItems(jobId:string):Promise<BudgetItem[]>{
